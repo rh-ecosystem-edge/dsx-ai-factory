@@ -101,7 +101,7 @@ nico-api:
       name = "carbide-dpu-agent"
       helm_repo_url = "oci://ghcr.io/szigmon/nico-dpf-fixed-charts"
       helm_chart = "nico-dpu-agent"
-      helm_version = "0.1.11"
+      helm_version = "0.1.12"
       docker_repo_url = "quay.io/szigmon/nico"
       docker_image_tag = "forge-dpu-agent-dpf-zt-20261020"
       docker_image_pull_secret = "dpf-pull-secret"
@@ -109,6 +109,10 @@ nico-api:
       [dpf.services.dpu_agent.extra_helm_values]
       hostNetwork = true
       dpuClusterName = "doca"
+      # RHCOS host networking needs the node's NICo DNS resolver, not hosted
+      # cluster DNS, for the bootstrap CA download.
+      [dpf.services.dpu_agent.extra_helm_values.serviceDaemonSet]
+      dnsPolicy = "Default"
 
       # LaunchPad has real per-service MetalLB VIPs on the same 172.16.3.0/24
       # segment as the DPU p0 interfaces, so the agent can reach NICo's API
@@ -154,6 +158,11 @@ nico-api:
       [dpf.services.otel.extra_helm_values.transceiverExporter.image]
       repository = "quay.io/szigmon/nico"
       tag = "transceiver-exporter-dpf-zt-20261020"
+
+      # RHCOS mounts /opt read-only through composefs; DTS creates its state
+      # directories through hostPath volumes.
+      [dpf.services.dts.extra_helm_values]
+      hostVolumePrefix = "/var/lib/doca/services"
 
 # nico-dhcp's Kea subnet4 default (0.0.0.0/0 catch-all, full-range pool)
 # already matches what the old repo used for this same environment — no
