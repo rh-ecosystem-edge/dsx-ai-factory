@@ -25,6 +25,8 @@ spec:
     value: quay.io/redhat-user-workloads/dsx-ai-factory-tenant/infra-controller-cli:{{revision}}
   - name: dockerfile
     value: docker/infra-controller/Dockerfile.infra-controller-cli
+  - name: path-context
+    value: components/infra-controller/rest-api
   pipelineSpec:
     description: |
       This pipeline is ideal for building container images from a Containerfile while maintaining trust after pipeline customization.
