@@ -46,6 +46,15 @@ spec:
       options: "SUPERUSER"
       password:
         type: AlphaNumeric
+    {{- if .Values.rms.enabled }}
+    # RMS role. PGO makes it the owner of the rms database, so its sqlx
+    # migrations can CREATE in the public schema without SUPERUSER.
+    - name: rms
+      databases:
+        - rms
+      password:
+        type: AlphaNumeric
+    {{- end }}
   databaseInitSQL:
     key: init.sql
     name: nico-site-db-init

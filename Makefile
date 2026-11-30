@@ -51,6 +51,7 @@ SITE_INFRA_CHART  := charts/site-infra
 NICO_CORE_VALUES      := charts/values/nico-core.yaml
 NICO_REST_VALUES      := charts/values/nico-rest.yaml
 SITE_AGENT_VALUES     := charts/values/nico-rest-site-agent.yaml
+RMS_VALUES            := charts/values/rms.yaml
 
 # Site selection. Set SITE= in deploy.env or on the CLI.
 # Per-site values files follow the naming convention charts/values/nico-core-<SITE>.yaml.
@@ -504,6 +505,7 @@ deploy-rms: ## Deploy Rack Management Service (RMS)
 	helm upgrade --install -n nico-system rms \
 		$(RMS_UPSTREAM)/helm \
 		--wait --timeout 10m \
+		-f $(RMS_VALUES) \
 		--set global.image.tag="$(IMAGE_TAG)"
 
 # =============================================================================
