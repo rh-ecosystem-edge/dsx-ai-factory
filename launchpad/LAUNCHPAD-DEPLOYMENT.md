@@ -114,6 +114,14 @@ helm upgrade nico-core components/infra-controller/helm -n nico-system \
   --post-renderer kustomize-post-renderer --wait --timeout 8m
 ```
 
+**Gotcha:** the post-renderer is `scripts/kustomize-post-renderer` in **this**
+repo (a symlink to `render.sh`), added to `PATH` and invoked by bare name.
+Don't confuse it with the similarly-named
+`components/infra-controller/helm/kustomize-post-renderer` inside the
+`infra-controller` submodule — that path doesn't exist there and passing it
+directly to `--post-renderer` fails with `unable to find binary`. Always use
+the `PATH`-based invocation above, not a hardcoded path into the submodule.
+
 `--reuse-values` is important — it preserves whatever `--set` flags an
 earlier deploy used (e.g. certificate DNS names, image registry overrides)
 that aren't captured in the values files themselves.
