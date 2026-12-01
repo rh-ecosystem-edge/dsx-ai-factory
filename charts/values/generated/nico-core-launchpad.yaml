@@ -8,6 +8,14 @@
 nico-api:
   dpf:
     rbacCreate: true
+  # nico-admin-ca exists on-cluster (chains from nico-root-ca, already
+  # trusted for TLS) but was never wired into admin auth classification —
+  # no client cert had ever been issued from it. Adding it here so
+  # nico-admin-cli can actually be used for live DPU operations.
+  auth:
+    additionalIssuerCns:
+      - nico-root-ca
+      - nico-admin-ca
   siteConfig:
     enabled: true
     nicoApiSiteConfig: |
