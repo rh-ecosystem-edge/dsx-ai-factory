@@ -8,8 +8,11 @@ metadata:
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: "true"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
-    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && target_branch
-      == "main"
+    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && target_branch == "main" && (
+      "docker/infra-controller/Dockerfile.infra-controller-cli".pathChanged() ||
+      ".tekton/infra-controller-cli-pull-request.yaml".pathChanged() ||
+      "components/infra-controller/***".pathChanged() ||
+      "components/infra-controller/rest-api/***".pathChanged() )
   labels:
     appstudio.openshift.io/application: dsx-ai-factory
     appstudio.openshift.io/component: infra-controller-cli
