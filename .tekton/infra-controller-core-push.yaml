@@ -195,6 +195,8 @@ spec:
           value: quay.io/konflux-ci/tekton-catalog/task-prefetch-dependencies-oci-ta:0.11.1@sha256:b57b0a2d0a017db019e2312e11298b317e0e943dd0a1dae008c5bf29f8c90a22
         - name: kind
           value: task
+        - name: enableSymlinkCheck
+          value: "false"
         resolver: bundles
       workspaces:
       - name: git-basic-auth

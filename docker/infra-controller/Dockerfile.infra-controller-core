@@ -9,13 +9,21 @@
 # --- Builder stage ---
 FROM registry.access.redhat.com/ubi10/ubi:latest AS builder
 
+RUN ls -lah /activation-key
+RUN cat /activation-key/activationkey
+
+RUN subscription-manager register \
+        --org "$(cat /activation-key/org)" \
+        --activationkey "$(cat /activation-key/activationkey)" && \
+    subscription-manager refresh
+
 RUN --mount=type=secret,id=rhsm_org \
     --mount=type=secret,id=rhsm_activationkey \
     rm -f /etc/rhsm-host && \
-    trap 'subscription-manager unregister || true' EXIT && \
-    subscription-manager register \
-      --org="$(cat /run/secrets/rhsm_org)" \
-      --activationkey="$(cat /run/secrets/rhsm_activationkey)" && \
+#    trap 'subscription-manager unregister || true' EXIT && \
+#    subscription-manager register \
+#      --org="$(cat /run/secrets/rhsm_org)" \
+#      --activationkey="$(cat /run/secrets/rhsm_activationkey)" && \
     subscription-manager repos --enable codeready-builder-for-rhel-10-x86_64-rpms && \
     dnf install -y --allowerasing \
     rust-toolset \
@@ -28,7 +36,7 @@ RUN --mount=type=secret,id=rhsm_org \
     && curl -1sLf https://dl.cloudsmith.io/public/isc/kea-3-0/cfg/setup/bash.rpm.sh | bash \
     && dnf install -y isc-kea-devel \
     && dnf clean all
-
+  
 # build.rs hardcodes -lkea-dhcp++, the pre-3.0 name (Kea 3.0 renamed it
 # to libkea-dhcp.so). Link-time-only symlink; the built .so records the
 # real SONAME, not this alias.
@@ -66,7 +74,7 @@ ENV CARGO_PROFILE_RELEASE_DEBUG="false"
 ENV DATABASE_URL="postgresql://%2Frun%2Fpostgresql"
 RUN --mount=type=cache,target=/root/.cargo/registry \
     --mount=type=cache,target=/workspace/target \
-    su postgres -c "pg_ctl start -D /var/lib/pgsql/data -l /tmp/pg.log -w -o '-k /run/postgresql'" && \
+#    su postgres -c "pg_ctl start -D /var/lib/pgsql/data -l /tmp/pg.log -w -o '-k /run/postgresql'" && \
     cargo build --release \
         -p carbide-api \
         -p nico-admin-cli \
