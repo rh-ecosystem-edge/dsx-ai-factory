@@ -7,9 +7,11 @@ metadata:
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: "false"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
-    pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch
-      == "main" && ( "components/infra-controller/rest-api/***".pathChanged() || ".tekton/infra-controller-psm-push.yaml".pathChanged()
-      || "docker/infra-controller/Dockerfile.infra-controller-psm".pathChanged() )
+    pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch == "main" && (
+      "components/infra-controller/***".pathChanged() ||
+      "components/infra-controller/rest-api/***".pathChanged() ||
+      ".tekton/infra-controller-psm-push.yaml".pathChanged() ||
+      "docker/infra-controller/Dockerfile.infra-controller-psm".pathChanged() )
   labels:
     appstudio.openshift.io/application: dsx-ai-factory
     appstudio.openshift.io/component: infra-controller-psm
@@ -162,6 +164,8 @@ spec:
         value: $(params.output-image).git
       - name: ociArtifactExpiresAfter
         value: $(params.image-expires-after)
+      - name: enableSymlinkCheck
+        value: "false"
       runAfter:
       - init
       taskRef:
