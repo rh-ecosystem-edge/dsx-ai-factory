@@ -8,9 +8,10 @@ metadata:
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: "true"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
-    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && target_branch
-      == "main" && ( "components/health-validation/***".pathChanged() || ".tekton/health-validation-pull-request.yaml".pathChanged()
-      || "docker/health-validation/Dockerfile.health-validation".pathChanged() )
+    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && target_branch == "main" && (
+      "components/health-validation/***".pathChanged() ||
+      ".tekton/health-validation-pull-request.yaml".pathChanged() ||
+      "docker/health-validation/Dockerfile.health-validation".pathChanged() )
   labels:
     appstudio.openshift.io/application: dsx-ai-factory
     appstudio.openshift.io/component: health-validation
@@ -165,6 +166,8 @@ spec:
         value: $(params.output-image).git
       - name: ociArtifactExpiresAfter
         value: $(params.image-expires-after)
+      - name: enableSymlinkCheck
+        value: "false"
       runAfter:
       - init
       taskRef:
