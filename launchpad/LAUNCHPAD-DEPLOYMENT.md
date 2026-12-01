@@ -257,6 +257,97 @@ contain site-specific hardware identifiers.
 
 ---
 
+## DPU provisioning: `DPUAgentNotStarted` hang, flavor fix, and reprovision gotchas
+
+### Symptom
+
+A real DPU (tray-6, BlueField-3) got stuck in `PHASE: Error`,
+`OSInstalled: False (DPUAgentNotStarted)` — DPF's own bootstrap `dpu-agent`
+(NVIDIA's closed-source first-stage binary, baked into Ignition by
+`dpf-hcp-provisioner-operator`; **not** NICo's own `forge-dpu-agent`) never
+finishes starting, consistently timing out after ~20 minutes. Reproduced
+twice independently (the original stuck DPU, and a fresh reprovision),
+ruling out a one-off glitch.
+
+### Root cause found: NICo's auto-generated DPUFlavor, not (only) an OS issue
+
+Diffing the live NICo-generated flavor (`carbide-dpu-flavor-*`, auto-created
+by `nico-api` at startup) against DPF's own proven `flavor-zt` (still
+present on this cluster from the platform install) found concrete nvconfig
+differences:
+
+| nvconfig param | `flavor-zt` (proven) | NICo-generated (broken) |
+|---|---|---|
+| `NUM_OF_VFS` | 46 | 16 |
+| `HIDE_PORT2_PF` | *(unset)* | `True` |
+| `NUM_OF_PF` | *(unset)* | `1` |
+
+`HIDE_PORT2_PF=True` + `NUM_OF_PF=1` hide the second port's PF at the
+firmware level — but the **same** NICo-generated `DPUDeployment`'s own
+`serviceChains` require `p1`/`pf1hpf` (port 2's host PF) to exist as a
+service interface. NICo's generated flavor directly contradicts its own
+generated service chain. This also independently confirms an older,
+already-known issue: NICo's auto-generated flavor hardcodes Ubuntu/Debian
+assumptions regardless of target OS — `hbn_apparmor_config_files()` in
+`infra-controller`'s `crates/dpf/src/flavor.rs` unconditionally writes
+`/etc/apparmor.d/*` and `/etc/default/lldpd` for **every** deployment type
+(there's a test literally named
+`every_deployment_type_includes_hbn_apparmor_extensions`) — meaningless on
+RHCOS (SELinux, not AppArmor), though those specific files are inert rather
+than the actual cause of the hang.
+
+**Fix applied:** created `carbide-dpu-flavor-rhcos-fix-20261201` — identical
+to the NICo-generated flavor except nvconfig matches `flavor-zt` exactly
+(`HIDE_PORT2_PF`/`NUM_OF_PF` dropped, `NUM_OF_VFS=46` restored), keeping
+`PF_TOTAL_SF=30` (NICo needs 27+ SFs) and NICo's own HBN/OVN-encap
+`configFiles`/`ovs` script (legitimately needed, unlike the apparmor/lldpd
+ones). Pointed `nico-deployment-v2` at it:
+```bash
+oc patch dpudeployment nico-deployment-v2 -n dpf-operator-system --type merge \
+  -p '{"spec":{"dpus":{"flavor":"carbide-dpu-flavor-rhcos-fix-20261201"}}}'
+```
+**Not yet confirmed working end-to-end** — reprovision against this flavor
+was in progress when this doc was last updated; see the durable-fix note
+below once proven. This override is a live cluster object, not (yet) part
+of any committed manifest — `nico-api` restarting will NOT revert it (unlike
+the old lab's live-flavor-override pattern), since `nico-deployment-v2.spec`
+isn't NICo-generated config, it's a Kubernetes object NICo's controller only
+touches via the flavor name reference. The **durable** fix still belongs in
+`infra-controller`'s `crates/dpf/src/flavor.rs` (make `HIDE_PORT2_PF`/
+`NUM_OF_PF`/`NUM_OF_VFS` consistent with however many ports a given
+deployment's `serviceChains` actually use) — worth a PR once this is
+confirmed to actually fix the hang, similar in spirit to PR #3.
+
+### Reprovision gotcha: deleting `DPUDevice`/`DPU` CRs directly orphans the `DPUNode` reference
+
+The supported way to reprovision a DPU is `nico-admin-cli dpu reprovision`
+(updates NICo's internal database and the Kubernetes CRs together). Without
+working admin-cli access (see the `nico-admin-cli` auth gap above), we
+forced a reprovision by deleting the `DPU`/`DPUDevice` CRs directly via
+`oc delete`. This causes a real, reproducible inconsistency:
+
+- NICo's internal PostgreSQL database (the actual source of truth — no
+  Kubernetes CRD tracks this) is never told the device went away, so it
+  never updates its own records.
+- DPF/NICo's BMC-based hardware rediscovery still sees the physical DPU
+  answering Redfish and creates a **new** `DPUDevice` CR keyed by serial
+  number (e.g. `mt2501602kvr`) instead of the old MAC-based name
+  (`device-<mac>`).
+- The pre-existing `DPUNode` object (deliberately *not* deleted, to keep the
+  physical-slot identity) still has `spec.dpus: [{name: <old-device-name>}]`
+  pointing at the now-gone CR. The new `DPUDevice` sits stuck at
+  `NodeAttached: False ("No DPUNode found")` indefinitely — it does **not**
+  self-heal.
+
+**Fix:** patch the stale reference:
+```bash
+oc patch dpunode <node-name> -n dpf-operator-system --type merge \
+  -p '{"spec":{"dpus":[{"name":"<new-device-name>"}]}}'
+```
+Then a new `DPU` object gets created automatically. **Prefer fixing
+`nico-admin-cli` access first** so this manual CR surgery isn't needed for
+future reprovisions.
+
 ## Workarounds and fixes applied (and why)
 
 ### The original failure
@@ -374,6 +465,61 @@ nohup <command> > /tmp/output.log 2>&1 < /dev/null & disown
 
 then poll the log file from a fresh connection — never rely on a single
 SSH session staying open for more than a couple of minutes.
+
+### `helm upgrade --reuse-values` resets manually-scaled-to-zero components
+
+`nico-hardware-health` and `nico-ssh-console-rs` were deliberately scaled to
+0 replicas on this cluster (confirmed via ReplicaSet history: both at
+`DESIRED: 0` since 2026-11-29). `--reuse-values` only preserves values
+actually tracked in the Helm release (the values file + any `--set`
+overrides) — it does **not** know about an out-of-band `oc scale` done
+outside Helm. A later `helm upgrade --reuse-values` (even one only touching
+an unrelated value, like `nico-api.auth.additionalIssuerCns`) re-renders
+every chart's `spec.replicas` from its default, silently resetting both
+back to `1`.
+
+On 2026-12-01 this happened and created new ReplicaSets at `DESIRED: 1` for
+both. No pod actually started only because OpenShift's SCC admission
+rejected them outright (`SYS_PTRACE`/`IPC_LOCK` capabilities not permitted
+by any bound SCC, plus `fsGroup`/`runAsUser` values outside the allowed
+range) — the *same* upgrade attempt also failed for this reason (see
+below), which is what prevented the reset from silently taking effect. Do
+not rely on this: it's a side effect of an unrelated failure, not a safety
+mechanism.
+
+**Fix:** if these components must stay down, set their replica count
+explicitly in `nico-core-launchpad.yaml` (`nico-hardware-health.replicas: 0`,
+`nico-ssh-console-rs.replicas: 0`) rather than only scaling out-of-band —
+that way it survives any future `--reuse-values` upgrade. Until that's
+done, re-check and re-scale both to 0 after every `helm upgrade` against
+this release:
+
+```bash
+oc scale deployment nico-hardware-health nico-ssh-console-rs -n nico-system --replicas=0
+```
+
+### SCC admission rejects `nico-api`/`nico-dns`/`nico-pxe`/`nico-hardware-health`/`nico-ssh-console-rs` pods
+
+The same 2026-12-01 upgrade attempt failed (`UPGRADE FAILED: context deadline
+exceeded`, release ended in `failed`, not `pending-upgrade`) because new
+ReplicaSets for `nico-api`, `nico-dns`, `nico-pxe`, `nico-hardware-health`,
+and `nico-ssh-console-rs` couldn't create pods at all:
+```
+unable to validate against any security context constraint: [...
+provider restricted-v3: .containers[0].capabilities.add: Invalid value:
+"SYS_PTRACE": capability may not be added, ...]
+```
+Root cause not yet fully isolated — the currently-deployed revision (12,
+`Sun Nov 29`) has these same pods already running successfully, so whatever
+SCC these components need was satisfied before. Suspects: the
+`infra-controller` submodule pin moved forward between revision 12 and this
+attempt (chart template changes reintroducing a capability that an SCC grant
+doesn't cover), or an SCC/RBAC object that was previously applied
+out-of-band (not tracked by this Helm release) is missing/was removed.
+**Not yet root-caused — needs investigation before retrying this upgrade.**
+Old pods are unaffected (Kubernetes won't tear down working pods for a
+ReplicaSet that never reached Ready), so this is a failed-upgrade state, not
+an outage, but retrying blindly will fail the same way.
 
 ### Helm release stuck in `pending-upgrade` after a killed process
 
