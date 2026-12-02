@@ -58,12 +58,16 @@ RUN curl -sLO https://github.com/protocolbuffers/protobuf/releases/download/v36.
     unzip protoc-36.1-linux-x86_64.zip -d /usr/local && \
     rm protoc-36.1-linux-x86_64.zip
 
-# Initialize PostgreSQL for sqlx compile-time query verification
+# Initialize PostgreSQL for sqlx compile-time query verification.
+# Stop cleanly so no stale postmaster.pid is baked into the layer — the
+# pg_ctl start below would otherwise fail under buildah (chroot isolation
+# shares the pod's PID namespace, so a stale PID may match a live process).
 RUN mkdir -p /run/postgresql && chown postgres:postgres /run/postgresql && \
     su postgres -c "initdb -D /var/lib/pgsql/data" && \
     su postgres -c "pg_ctl start -D /var/lib/pgsql/data -l /tmp/pg.log -w -o '-k /run/postgresql'" && \
     su postgres -c "createuser -s root -h /run/postgresql" && \
-    createdb -h /run/postgresql root
+    createdb -h /run/postgresql root && \
+    su postgres -c "pg_ctl stop -D /var/lib/pgsql/data -m fast"
 
 WORKDIR /workspace
 COPY . .
