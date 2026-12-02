@@ -3,6 +3,11 @@
 #
 # Infra Controller NVSwitch manager.
 # Build context: components/infra-controller/rest-api/
+#
+# Requires RHEL entitlements (Konflux provides them automatically).
+# Registration credentials are read from /activation-key/org and
+# /activation-key/activationkey (Konflux paths) when those files exist,
+# otherwise from the rhsm_org / rhsm_activationkey build secrets.
 
 # Build stage
 FROM registry.access.redhat.com/ubi10/go-toolset:latest AS builder
@@ -38,10 +43,17 @@ RUN --mount=type=cache,target=/root/go/pkg/mod   \
 RUN --mount=type=secret,id=rhsm_org \
     --mount=type=secret,id=rhsm_activationkey \
     rm -f /etc/rhsm-host && \
+    if [ -f /activation-key/org ] && [ -f /activation-key/activationkey ]; then \
+        org="$(cat /activation-key/org)"; \
+        activationkey="$(cat /activation-key/activationkey)"; \
+    else \
+        org="$(cat /run/secrets/rhsm_org)"; \
+        activationkey="$(cat /run/secrets/rhsm_activationkey)"; \
+    fi && \
     trap 'subscription-manager unregister || true' EXIT && \
     subscription-manager register \
-      --org="$(cat /run/secrets/rhsm_org)" \
-      --activationkey="$(cat /run/secrets/rhsm_activationkey)" && \
+      --org="$org" \
+      --activationkey="$activationkey" && \
     dnf install -y sshpass && dnf clean all
 
 # Runtime stage
@@ -51,10 +63,17 @@ RUN --mount=type=secret,id=rhsm_org \
     --mount=type=secret,id=rhsm_activationkey \
     rm -f /etc/rhsm-host && \
     microdnf install -y subscription-manager && \
+    if [ -f /activation-key/org ] && [ -f /activation-key/activationkey ]; then \
+        org="$(cat /activation-key/org)"; \
+        activationkey="$(cat /activation-key/activationkey)"; \
+    else \
+        org="$(cat /run/secrets/rhsm_org)"; \
+        activationkey="$(cat /run/secrets/rhsm_activationkey)"; \
+    fi && \
     trap 'subscription-manager unregister || true' EXIT && \
     subscription-manager register \
-      --org="$(cat /run/secrets/rhsm_org)" \
-      --activationkey="$(cat /run/secrets/rhsm_activationkey)" && \
+      --org="$org" \
+      --activationkey="$activationkey" && \
     microdnf install -y \
         bash \
         openssh-clients \
