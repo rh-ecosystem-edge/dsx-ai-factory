@@ -5,6 +5,9 @@
 # Build context: components/infra-controller/
 #
 # Requires RHEL entitlements (Konflux provides them automatically).
+# Registration credentials are read from /activation-key/org and
+# /activation-key/activationkey (Konflux paths) when those files exist,
+# otherwise from the rhsm_org / rhsm_activationkey build secrets.
 
 # --- Builder stage ---
 FROM registry.access.redhat.com/ubi10/ubi:latest AS builder
@@ -12,10 +15,17 @@ FROM registry.access.redhat.com/ubi10/ubi:latest AS builder
 RUN --mount=type=secret,id=rhsm_org \
     --mount=type=secret,id=rhsm_activationkey \
     rm -f /etc/rhsm-host && \
+    if [ -f /activation-key/org ] && [ -f /activation-key/activationkey ]; then \
+        org="$(cat /activation-key/org)"; \
+        activationkey="$(cat /activation-key/activationkey)"; \
+    else \
+        org="$(cat /run/secrets/rhsm_org)"; \
+        activationkey="$(cat /run/secrets/rhsm_activationkey)"; \
+    fi && \
     trap 'subscription-manager unregister || true' EXIT && \
     subscription-manager register \
-      --org="$(cat /run/secrets/rhsm_org)" \
-      --activationkey="$(cat /run/secrets/rhsm_activationkey)" && \
+      --org="$org" \
+      --activationkey="$activationkey" && \
     subscription-manager repos --enable codeready-builder-for-rhel-10-x86_64-rpms && \
     dnf install -y --allowerasing \
     rust-toolset \
@@ -48,12 +58,16 @@ RUN curl -sLO https://github.com/protocolbuffers/protobuf/releases/download/v36.
     unzip protoc-36.1-linux-x86_64.zip -d /usr/local && \
     rm protoc-36.1-linux-x86_64.zip
 
-# Initialize PostgreSQL for sqlx compile-time query verification
+# Initialize PostgreSQL for sqlx compile-time query verification.
+# Stop cleanly so no stale postmaster.pid is baked into the layer — the
+# pg_ctl start below would otherwise fail under buildah (chroot isolation
+# shares the pod's PID namespace, so a stale PID may match a live process).
 RUN mkdir -p /run/postgresql && chown postgres:postgres /run/postgresql && \
     su postgres -c "initdb -D /var/lib/pgsql/data" && \
     su postgres -c "pg_ctl start -D /var/lib/pgsql/data -l /tmp/pg.log -w -o '-k /run/postgresql'" && \
     su postgres -c "createuser -s root -h /run/postgresql" && \
-    createdb -h /run/postgresql root
+    createdb -h /run/postgresql root && \
+    su postgres -c "pg_ctl stop -D /var/lib/pgsql/data -m fast"
 
 WORKDIR /workspace
 COPY . .
@@ -89,10 +103,17 @@ RUN --mount=type=secret,id=rhsm_org \
     --mount=type=secret,id=rhsm_activationkey \
     rm -f /etc/rhsm-host && \
     microdnf install -y subscription-manager && \
+    if [ -f /activation-key/org ] && [ -f /activation-key/activationkey ]; then \
+        org="$(cat /activation-key/org)"; \
+        activationkey="$(cat /activation-key/activationkey)"; \
+    else \
+        org="$(cat /run/secrets/rhsm_org)"; \
+        activationkey="$(cat /run/secrets/rhsm_activationkey)"; \
+    fi && \
     trap 'subscription-manager unregister || true' EXIT && \
     subscription-manager register \
-      --org="$(cat /run/secrets/rhsm_org)" \
-      --activationkey="$(cat /run/secrets/rhsm_activationkey)" && \
+      --org="$org" \
+      --activationkey="$activationkey" && \
     microdnf install -y curl tpm2-tss libcap && \
     curl -1sLf https://dl.cloudsmith.io/public/isc/kea-3-0/cfg/setup/bash.rpm.sh | bash && \
     microdnf install -y isc-kea-dhcp4 && \
