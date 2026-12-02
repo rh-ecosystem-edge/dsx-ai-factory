@@ -111,8 +111,13 @@ see [Manual step: expected-machine registration](#manual-step-expected-machine-r
 export PATH="$(pwd)/scripts/kustomize-post-renderer:$PATH"
 helm upgrade nico-core components/infra-controller/helm -n nico-system \
   --reuse-values -f charts/values/generated/nico-core-launchpad.yaml \
-  --post-renderer kustomize-post-renderer --wait --timeout 8m
+  --post-renderer kustomize-post-renderer \
+  --post-renderer-args "$(pwd)/kustomize/nico-core" \
+  --wait --timeout 8m
 ```
+
+**`--post-renderer-args` is required** — without it, this chart doesn't
+deploy cleanly on this OpenShift cluster at all (see the SCC section below).
 
 **Gotcha:** the post-renderer is `scripts/kustomize-post-renderer` in **this**
 repo (a symlink to `render.sh`), added to `PATH` and invoked by bare name.
@@ -487,39 +492,47 @@ below), which is what prevented the reset from silently taking effect. Do
 not rely on this: it's a side effect of an unrelated failure, not a safety
 mechanism.
 
-**Fix:** if these components must stay down, set their replica count
-explicitly in `nico-core-launchpad.yaml` (`nico-hardware-health.replicas: 0`,
-`nico-ssh-console-rs.replicas: 0`) rather than only scaling out-of-band —
-that way it survives any future `--reuse-values` upgrade. Until that's
-done, re-check and re-scale both to 0 after every `helm upgrade` against
-this release:
+**Fix (2026-12-02):** `nico-hardware-health.replicas: 0` and
+`nico-ssh-console-rs.replicas: 0` are now pinned directly in
+`kustomize/nico-core/patches/fix-hardware-health-security-context.yaml` and
+`fix-ssh-console-security-context.yaml` (see the SCC section below — these
+patches were needed anyway) — this survives any future
+`--reuse-values` upgrade as long as `--post-renderer-args` is always passed.
 
-```bash
-oc scale deployment nico-hardware-health nico-ssh-console-rs -n nico-system --replicas=0
-```
+### SCC admission rejects `nico-api`/`nico-dns`/`nico-pxe`/`nico-hardware-health`/`nico-ssh-console-rs`/`nico-dsx-exchange-consumer` pods
 
-### SCC admission rejects `nico-api`/`nico-dns`/`nico-pxe`/`nico-hardware-health`/`nico-ssh-console-rs` pods
-
-The same 2026-12-01 upgrade attempt failed (`UPGRADE FAILED: context deadline
-exceeded`, release ended in `failed`, not `pending-upgrade`) because new
-ReplicaSets for `nico-api`, `nico-dns`, `nico-pxe`, `nico-hardware-health`,
-and `nico-ssh-console-rs` couldn't create pods at all:
+The 2026-12-01 upgrade attempt failed (`UPGRADE FAILED: context deadline
+exceeded`) because new ReplicaSets for these components couldn't create
+pods at all:
 ```
 unable to validate against any security context constraint: [...
 provider restricted-v3: .containers[0].capabilities.add: Invalid value:
 "SYS_PTRACE": capability may not be added, ...]
 ```
-Root cause not yet fully isolated — the currently-deployed revision (12,
-`Sun Nov 29`) has these same pods already running successfully, so whatever
-SCC these components need was satisfied before. Suspects: the
-`infra-controller` submodule pin moved forward between revision 12 and this
-attempt (chart template changes reintroducing a capability that an SCC grant
-doesn't cover), or an SCC/RBAC object that was previously applied
-out-of-band (not tracked by this Helm release) is missing/was removed.
-**Not yet root-caused — needs investigation before retrying this upgrade.**
-Old pods are unaffected (Kubernetes won't tear down working pods for a
-ReplicaSet that never reached Ready), so this is a failed-upgrade state, not
-an outage, but retrying blindly will fail the same way.
+
+**Root cause:** the live (then-deployed) revision 12 `nico-api` pod was
+confirmed still requesting `SYS_PTRACE` and running fine — admitted under
+`restricted-v2`, which does **not** allow that capability. SCC admission is
+only enforced at pod-creation time, not continuously, so that pod kept
+running on a stale grant while any *new* pod creation attempt now gets
+rejected under the cluster's current (correctly stricter) SCC rules. This
+isn't something our upgrade broke — it's a pre-existing gap in this repo's
+deploy process that a coincidentally-failing upgrade surfaced.
+
+**Fix:** this exact problem (SYS_PTRACE/IPC_LOCK not permitted by OpenShift's
+restricted SCC) was already solved, with working kustomize patches, in the
+sibling `ncp-dsx-nico-deploy` repo
+(`helm/kustomize/nico-core/patches/fix-*-security-context.yaml`) — this
+repo's own `scripts/kustomize-post-renderer` supports an optional
+`--post-renderer-args <dir>` for exactly this, but nothing was ever passed
+for LaunchPad, and no `kustomize/` directory existed here at all. Ported the
+needed subset (core, dns, pxe, hardware-health, ssh-console,
+dsx-exchange-consumer — **not** dhcp, which creates pods fine here as-is)
+into `kustomize/nico-core/`, verified locally with `helm template` +
+`--post-renderer-args` that `SYS_PTRACE`/`IPC_LOCK` are gone from every
+affected component. **Always pass `--post-renderer-args
+"$(pwd)/kustomize/nico-core"`** on this repo's `helm upgrade`/`helm install`
+for `nico-core` from now on — see the updated command above.
 
 ### Helm release stuck in `pending-upgrade` after a killed process
 
