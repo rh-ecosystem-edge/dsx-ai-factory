@@ -24,6 +24,7 @@ on the bare-metal AI Factory compute nodes.
 | [Registering a site and deploying NICo](./04-site-registration/) | NICo Core, site-agent, RMS | `nico`, `rack-manager` → `nico-system` |
 | [Deploying RHEL](./02-rhel/) | NICo provisions RHEL on AI Factory nodes | — |
 | [Deploying OpenShift](./03-openshift/) | NICo provisions RHCOS workers | — |
+| [Deploying NVIDIA Fleet Intelligence](./05-fleet-intelligence/) | Install the agent and optional gateway, and enroll with NVIDIA Fleet Intelligence | `fia` → `fia` |
 
-All steps after network prerequisites are automated by the `Makefile` in this
-repository. See `make help` for a full list of targets.
+See `make help` for the available automation targets. The Fleet Intelligence
+page provides the Helm commands for its deployment.

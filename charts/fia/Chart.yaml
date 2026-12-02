@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: v2
+name: dsx-fia
+description: Red Hat deployment chart for NVIDIA Fleet Intelligence Agent
+type: application
+version: 0.1.0
+dependencies:
+  - name: fleet-intelligence-agent
+    version: "0.0.1"
+    repository: "file://../../components/fia/deployments/helm/fleet-intelligence-agent"
