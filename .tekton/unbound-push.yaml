@@ -7,9 +7,10 @@ metadata:
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: "false"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
-    pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch
-      == "main" && ( "docker/infra-controller/***".pathChanged() || ".tekton/unbound-push.yaml".pathChanged()
-      || "docker/infra-controller/Dockerfile.unbound".pathChanged() )
+    pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch == "main" && (
+      "docker/infra-controller/***".pathChanged() ||
+      ".tekton/unbound-push.yaml".pathChanged() ||
+      "docker/infra-controller/Dockerfile.unbound".pathChanged() )
   labels:
     appstudio.openshift.io/application: dsx-ai-factory
     appstudio.openshift.io/component: unbound
@@ -162,6 +163,8 @@ spec:
         value: $(params.output-image).git
       - name: ociArtifactExpiresAfter
         value: $(params.image-expires-after)
+      - name: enableSymlinkCheck
+        value: "false"
       runAfter:
       - init
       taskRef:
