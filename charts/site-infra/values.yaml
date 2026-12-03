@@ -272,6 +272,31 @@ metallb:
       localPref: 0
 
 # =============================================================================
+# RMS — Rack Management Service
+#
+# When enabled, the shared Crunchy PostgreSQL cluster below provisions an
+# `rms` LOGIN role (owner of the `rms` database). Crunchy PGO publishes its
+# credentials in the `nico-site-pg-pguser-rms` Secret using the `user` key
+# (not `username`), which the RMS chart consumes directly via
+# database.credentialsSecretKeys in charts/values/rms.yaml.
+#
+# Deploy with `make deploy-rms`.
+#
+# The database itself is reconciled by the nico-site-rms-db hook Job: PGO
+# creates post-init `users[].databases` entries owned by `postgres`, and the
+# database can be deleted out-of-band (e.g. by the RMS chart's
+# drop-database uninstall hook on installs that keep it enabled), so the Job
+# (re)creates it and fixes ownership on every install or upgrade of this
+# chart. Note charts/values/rms.yaml sets dropDatabaseOnUninstall: false —
+# the database lifecycle belongs to this chart, not the RMS release.
+# =============================================================================
+rms:
+  enabled: true
+  dbJob:
+    # Wall-clock budget (seconds) for waiting on the primary and the rms role.
+    timeout: 600
+
+# =============================================================================
 # Crunchy PostgreSQL cluster for NICo site
 # =============================================================================
 postgresql:

@@ -1,0 +1,113 @@
+{{/*
+SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+Ensures the RMS database exists on the shared nico-site-pg cluster and is
+owned by the `rms` role.
+
+PGO creates databases that are added to PostgresCluster.spec.users AFTER
+cluster initialization via its own superuser connection, so they end up owned
+by `postgres`, not the listed role. Under PG15 the non-owning role cannot
+CREATE in the public schema, which breaks the RMS sqlx migrations, and the
+RMS chart's drop-database uninstall hook ("must be owner of database rms")
+fails. A database can also be deleted out-of-band (e.g. by that same
+uninstall hook on installs that keep it enabled), and PGO never recreates it,
+so a fresh `make deploy-rms` needs the database back.
+
+This hook runs as the `nico` SUPERUSER role (the same one the nico-api
+migrations use) and reconciles the expected state idempotently:
+  - wait for the primary and the `rms` role (PGO reconciles both
+    asynchronously after the PostgresCluster CR changes),
+  - CREATE DATABASE rms OWNER rms when missing,
+  - ALTER DATABASE rms OWNER TO rms (repair pre-existing clusters).
+
+Runs on every install/upgrade of this chart via helm hooks, after the
+PostgresCluster resource is applied.
+*/}}
+{{- if and .Values.rms.enabled .Values.postgresql.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nico-site-rms-db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nvidia-infra-controller-site-infra.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "nvidia-infra-controller-site-infra.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: ensure-rms-database
+          image: registry.connect.redhat.com/crunchydata/crunchy-postgres:ubi9-15.15-2550
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              timeout={{ .Values.rms.dbJob.timeout | default 600 }}
+              deadline=$(( $(date +%s) + timeout ))
+              until psql -tAc "SELECT 1" >/dev/null 2>&1; do
+                [ "$(date +%s)" -lt "$deadline" ] || { echo "primary not ready in ${timeout}s"; exit 1; }
+                echo "waiting for nico-site-pg-primary..."
+                sleep 5
+              done
+              until psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'rms'" | grep -q 1; do
+                [ "$(date +%s)" -lt "$deadline" ] || { echo "rms role not created in ${timeout}s"; exit 1; }
+                echo "waiting for PGO to create the rms role..."
+                sleep 5
+              done
+              if ! psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'rms'" | grep -q 1; then
+                echo "creating database rms..."
+                psql -c "CREATE DATABASE rms OWNER rms"
+              else
+                echo "database rms exists"
+              fi
+              psql -c "ALTER DATABASE rms OWNER TO rms"
+              echo "rms database ready"
+          env:
+            - name: PGHOST
+              valueFrom:
+                secretKeyRef:
+                  name: nico-site-pg-pguser-nico
+                  key: host
+            - name: PGPORT
+              valueFrom:
+                secretKeyRef:
+                  name: nico-site-pg-pguser-nico
+                  key: port
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: nico-site-pg-pguser-nico
+                  key: user
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nico-site-pg-pguser-nico
+                  key: password
+            - name: PGDATABASE
+              value: postgres
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+{{- end }}
