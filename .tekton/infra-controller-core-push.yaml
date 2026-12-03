@@ -18,6 +18,9 @@ metadata:
   name: infra-controller-core-on-push
   namespace: dsx-ai-factory-tenant
 spec:
+  timeouts:
+    pipeline: 3h
+    tasks: 3h
   params:
   - name: git-url
     value: '{{source_url}}'
