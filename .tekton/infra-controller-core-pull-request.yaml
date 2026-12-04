@@ -19,6 +19,20 @@ metadata:
   name: infra-controller-core-on-pull-request
   namespace: dsx-ai-factory-tenant
 spec:
+  timeouts:
+    pipeline: 3h
+    tasks: 3h
+  taskRunSpecs:
+    - pipelineTaskName: build-container
+      stepSpecs:
+        - name: build
+          computeResources:
+            requests:
+              memory: 16Gi
+              cpu: "8"
+            limits:
+              memory: 16Gi
+              cpu: "8"
   params:
   - name: git-url
     value: '{{source_url}}'
