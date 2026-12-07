@@ -4,7 +4,7 @@
   "schedule": ["every weekend"],
   "dependencyDashboard": true,
   "git-submodules": {
-    "enabled": true
+    "enabled": false
   },
   "helm-values": {
     "enabled": true
