@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# This chart renders a single, fixed ClusterRoleBinding (see
+# templates/openshift-scc.yaml) — the ServiceAccount names it binds are not
+# values-driven, since they come from upstream's nvsentinel chart's own
+# naming, not ours to parameterize. Nothing to configure here today.

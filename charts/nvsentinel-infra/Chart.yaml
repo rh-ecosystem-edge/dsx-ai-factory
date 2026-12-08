@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: v2
+name: nvsentinel-infra
+description: >-
+  Red Hat OpenShift add-on for NVSentinel. Grants the privileged SCC to the
+  ServiceAccounts NVSentinel's host-access daemonsets run as — a resource
+  upstream's chart has no slot for. Installed before (or alongside) the
+  upstream nvsentinel chart.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

@@ -19,6 +19,7 @@ SHELL := /bin/bash
 .PHONY: patch-keycloak-route bootstrap-org
 .PHONY: deploy-site-infra vault-init vault-admin-cert ensure-ssh-host-key deploy-site
 .PHONY: deploy-site-agent deploy-rms
+.PHONY: deploy-nvsentinel-infra deploy-nvsentinel
 .PHONY: new-site patch-ovn-gateway deploy-dataplane-vip
 .PHONY: verify-prereqs-deployed verify-infra-deployed verify-core-deployed verify-dataplane-vip
 .PHONY: status undeploy
@@ -35,8 +36,9 @@ IMAGE_REGISTRY ?= ghcr.io/rh-ecosystem-edge/dsx-ai-factory
 IMAGE_TAG      ?= latest
 
 # Upstream chart paths (git submodules)
-UPSTREAM      := components/infra-controller
-RMS_UPSTREAM  := components/nv-rms
+UPSTREAM            := components/infra-controller
+RMS_UPSTREAM        := components/nv-rms
+NVSENTINEL_UPSTREAM := components/nvsentinel/distros/kubernetes/nvsentinel
 
 NICO_REST_CHART       := $(UPSTREAM)/helm/rest/nico-rest
 NICO_CORE_CHART       := $(UPSTREAM)/helm
@@ -44,13 +46,15 @@ NICO_SITE_AGENT_CHART := $(UPSTREAM)/helm/rest/nico-rest-site-agent
 
 # TODO: cloud-infra and site-infra charts are not yet present in this repo.
 # They will be ported from ncp-dsx-nico-deploy in a follow-up.
-CLOUD_INFRA_CHART := charts/cloud-infra
-SITE_INFRA_CHART  := charts/site-infra
+CLOUD_INFRA_CHART      := charts/cloud-infra
+SITE_INFRA_CHART       := charts/site-infra
+NVSENTINEL_INFRA_CHART := charts/nvsentinel-infra
 
 # Values files — place site-specific overrides in charts/values/
 NICO_CORE_VALUES      := charts/values/nico-core.yaml
 NICO_REST_VALUES      := charts/values/nico-rest.yaml
 SITE_AGENT_VALUES     := charts/values/nico-rest-site-agent.yaml
+NVSENTINEL_VALUES     := charts/values/nvsentinel.yaml
 
 # Site selection. Set SITE= in deploy.env or on the CLI.
 # Per-site values files follow the naming convention charts/values/nico-core-<SITE>.yaml.
@@ -505,6 +509,22 @@ deploy-rms: ## Deploy Rack Management Service (RMS)
 		$(RMS_UPSTREAM)/helm \
 		--wait --timeout 10m \
 		--set global.image.tag="$(IMAGE_TAG)"
+
+# =============================================================================
+# Deploy — NVSentinel (OpenShift workload cluster, not the management cluster
+# the rest of this Makefile targets)
+# =============================================================================
+
+deploy-nvsentinel-infra: ## Deploy NVSentinel's OpenShift SCC add-on (install before/with deploy-nvsentinel)
+	helm upgrade --install -n nvsentinel nvsentinel-infra \
+		$(NVSENTINEL_INFRA_CHART)/ \
+		--create-namespace --wait --timeout 5m
+
+deploy-nvsentinel: deploy-nvsentinel-infra ## Deploy NVSentinel (set SNO=1 to layer the single-node overlay)
+	helm upgrade --install -n nvsentinel nvsentinel \
+		$(NVSENTINEL_UPSTREAM) --wait --timeout 10m \
+		-f $(NVSENTINEL_VALUES) \
+		$(if $(SNO),-f charts/values/nvsentinel-sno.yaml)
 
 # =============================================================================
 # Site scaffolding
