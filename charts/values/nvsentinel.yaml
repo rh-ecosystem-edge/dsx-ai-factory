@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# =============================================================================
+# Values override for upstream NVSentinel chart
+# Deployed in the nvsentinel namespace, on the OpenShift workload cluster
+# NICo provisions (not the management cluster).
+#
+# Installed from components/nvsentinel/distros/kubernetes/nvsentinel (pinned
+# submodule tag v1.35.0), or its published OCI artifact once one exists.
+# Pair with charts/nvsentinel-infra/ (installed first, or alongside) for the
+# OpenShift SCC binding the daemonsets below need.
+# =============================================================================
+
+global:
+  # Pinned to the v1.35.0 release tag. Upstream's own default
+  # (global.image.tag: "main") is a moving floating tag, and
+  # gpu-health-monitor's dcgm-4.x daemonset appends a literal "-dcgm-4.x" to
+  # whatever this resolves to. Confirmed from nvsentinel's own release.yml:
+  # on a tag push, the published image tag is the git tag verbatim (no
+  # sanitization needed for a plain "vX.Y.Z" tag). Still worth confirming
+  # both ghcr.io/nvidia/nvsentinel/<image>:v1.35.0 and its "-dcgm-4.x"
+  # variant actually exist before the first install.
+  image:
+    tag: v1.35.0
+
+  # OpenShift SELinux type for pods needing host-path access (platform
+  # connector socket, NIC monitor state dirs, audit log dir). Paired with the
+  # SCC binding in charts/nvsentinel-infra/.
+  seLinuxOptions:
+    type: spc_t
+
+  # Upstream's default DCGM service endpoint
+  # (nvidia-dcgm-dra.gpu-operator.svc,nvidia-dcgm.gpu-operator.svc) assumes
+  # the vanilla-Kubernetes GPU Operator Helm chart's namespace. Red Hat's OLM
+  # package (gpu-operator-certified) installs into nvidia-gpu-operator
+  # instead — see docs/content/deployment/03-openshift.md. Verify the actual
+  # service name/port on the target cluster; this can't be confirmed from
+  # the chart alone.
+  dcgm:
+    service:
+      endpoint: "nvidia-dcgm-dra.nvidia-gpu-operator.svc,nvidia-dcgm.nvidia-gpu-operator.svc"
+
+  # Backs health-event storage. Required even with fault-quarantine/
+  # node-drainer left at their upstream default (disabled) below — telemetry
+  # still needs somewhere to persist events. See nvsentinel-sno.yaml and
+  # docs/content/deployment/0X-nvsentinel.md for when to turn quarantine/
+  # draining on.
+  mongodbStore:
+    enabled: true
+
+  # global.faultQuarantine.enabled / global.nodeDrainer.enabled intentionally
+  # left at upstream's default (false) here: cordon/drain should be a
+  # separate, later, operator-performed step with a recovery procedure, not
+  # part of the initial deploy. See docs/content/deployment/0X-nvsentinel.md.
+
+# GPU driver is installed by the GPU Operator on the OpenShift workload
+# cluster, not by NVSentinel's labeler. Skips labeler's own driver-install
+# wait — verify actual driver readiness on the cluster rather than trusting
+# this flag blindly.
+labeler:
+  assumeDriverInstalled: true
+
+mongodb-store:
+  useBitnami: false
+  usePerconaOperator: true
+  psmdb-db:
+    # Passes straight into the Percona CR
+    # (charts/mongodb-store/charts/psmdb-db/templates/cluster.yaml), already
+    # wired upstream for OpenShift SCC/security-context compatibility.
+    platform: openshift
+    # Upstream's own defaults for the mongod/backup/logcollector/operator
+    # images are real, pullable docker.io/percona/* references — left as-is
+    # for the first deploy. Revisit only if/when we decide to mirror them.

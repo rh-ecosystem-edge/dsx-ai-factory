@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# =============================================================================
+# Single Node OpenShift (SNO) overlay for the NVSentinel chart.
+# Layer on top of nvsentinel.yaml:
+#   helm upgrade --install ... -f charts/values/nvsentinel.yaml \
+#                              -f charts/values/nvsentinel-sno.yaml
+#
+# The fault-quarantine/node-drainer settings here only matter once those are
+# turned on (global.faultQuarantine.enabled / global.nodeDrainer.enabled —
+# left disabled in nvsentinel.yaml). On SNO, cordoning or draining the only
+# node blocks scheduling and disrupts whatever runs on it: do the first
+# deploy telemetry-only, then enable quarantine/draining with this overlay
+# layered on and test cordon/drain/recovery on a disposable cluster first.
+# See docs/content/deployment/0X-nvsentinel.md.
+# =============================================================================
+
+mongodb-store:
+  psmdb-db:
+    replsets:
+      rs0:
+        # Upstream's default (3 members, antiAffinityTopologyKey:
+        # kubernetes.io/hostname) never schedules on a single node. Rather
+        # than co-locating all 3 members' PVCs on the one node, run a single
+        # member: no HA benefit from 3 replicas with only one node to put
+        # them on anyway.
+        size: 1
+        affinity:
+          antiAffinityTopologyKey: "none"
+    # Percona's operator enforces standard replset sizes (3, 5, 7) unless
+    # told otherwise; a size: 1 replset needs this.
+    unsafeFlags:
+      replsetSize: true
+
+fault-quarantine:
+  circuitBreaker:
+    # The breaker's percentage/count thresholds assume a multi-node fleet;
+    # on a 1-node "fleet" the math (e.g. 50% cordoned within the window)
+    # degenerates to the only node available. Disable it here rather than
+    # tune thresholds that don't mean anything at n=1.
+    enabled: false
+  # TODO: add an explicit match-condition exclusion for IMEX/NVLink error
+  # codes, layered onto (or alongside) the default "GPU fatal error
+  # ruleset" and "Syslog fatal error ruleset" in
+  # charts/fault-quarantine/values.yaml — there is no existing toggle for
+  # this, it has to be authored as a new rule/condition. Needs the actual
+  # IMEX/NVLink error codes NVSentinel should not cordon the node for before
+  # this can be written; left out until we have those.
+  # ruleSets: ...
