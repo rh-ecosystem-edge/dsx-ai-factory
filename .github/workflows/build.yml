@@ -65,7 +65,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Build ${{ matrix.image.name }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.image.context }}
           file: ${{ matrix.image.dockerfile }}
@@ -108,7 +108,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Build ${{ matrix.image.name }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.image.context }}
           file: ${{ matrix.image.dockerfile }}
@@ -141,7 +141,7 @@ jobs:
         # GitHub-hosted runners do not support --privileged; this step will
         # fail on standard runners and should be moved to a self-hosted
         # privileged runner when available.
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/infra-controller/Dockerfile.infra-controller-pxe
