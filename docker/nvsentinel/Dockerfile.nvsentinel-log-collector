@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Log Collector — full UBI port (no CUDA/DCGM dependency).
+# Build context: components/nvsentinel/
+#
+# Upstream is single-stage on plain ubuntu + apt tooling (bash, curl, tar,
+# gzip, sudo) with a curl-downloaded kubectl binary. ubi-minimal (not
+# ubi-micro) is used here to keep the same single-stage shape with a package
+# manager for those tools, rather than splitting into a builder stage just
+# to produce a UBI-micro runtime.
+
+FROM registry.access.redhat.com/ubi10/ubi-minimal:latest
+
+LABEL name="nvsentinel-log-collector" \
+      summary="NVSentinel Log Collector" \
+      description="Collects nvidia-bug-report/must-gather diagnostics for NVSentinel" \
+      io.k8s.display-name="NVSentinel Log Collector" \
+      io.k8s.description="Collects nvidia-bug-report/must-gather diagnostics for NVSentinel" \
+      com.redhat.component="nvsentinel-log-collector"
+
+ARG KUBECTL_VERSION=v1.35.10
+
+RUN microdnf install -y \
+        ca-certificates \
+        tar \
+        gzip \
+        curl \
+        sudo \
+        shadow-utils \
+    && microdnf clean all
+
+RUN ARCH=$(case $(uname -m) in x86_64) echo amd64;; aarch64|arm64) echo arm64;; *) echo $(uname -m);; esac) && \
+    curl -fsSL -o /usr/local/bin/kubectl https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${ARCH}/kubectl \
+  && chmod +x /usr/local/bin/kubectl
+
+RUN useradd -u 10001 -m nvsentinel
+
+WORKDIR /opt/log-collector
+
+COPY log-collector/entrypoint.sh /opt/log-collector/entrypoint.sh
+COPY log-collector/mock-nvidia-bug-report.sh /opt/log-collector/mock-nvidia-bug-report.sh
+COPY log-collector/mock-must-gather.sh /opt/log-collector/mock-must-gather.sh
+RUN chmod +x /opt/log-collector/entrypoint.sh /opt/log-collector/mock-nvidia-bug-report.sh /opt/log-collector/mock-must-gather.sh
+
+ENV PATH="/opt/log-collector:${PATH}"
+
+ENTRYPOINT ["/opt/log-collector/entrypoint.sh"]

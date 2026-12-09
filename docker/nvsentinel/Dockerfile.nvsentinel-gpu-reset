@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel GPU Reset — straight port of upstream's CUDA runtime, unchanged.
+# Build context: components/nvsentinel/
+#
+# TODO(revisit): the script this image runs (gpu_reset.sh) calls
+# nvidia-smi/nvidia-bug-report.sh via a `chroot` into the host driver mount
+# (run_in_driver_root), not binaries baked into this image — the actual
+# runtime dependency on the CUDA base vs. a plain UBI image with just
+# curl+ca-certificates is unconfirmed. Keeping upstream's CUDA runtime as-is
+# until someone verifies the chroot-based calls don't need anything the CUDA
+# image itself provides. See NVSENTINEL-OCP-PLAN.md §2.
+
+FROM nvcr.io/nvidia/cuda:13.5.0-runtime-ubuntu24.04@sha256:ba4d4e8475ced890fb26f9661daf8dae7cce9827613682eb8b8379c5ecd94eba
+
+LABEL name="nvsentinel-gpu-reset" \
+      summary="NVSentinel GPU Reset" \
+      description="Performs a robust NVIDIA GPU reset workflow for NVSentinel's Janitor" \
+      io.k8s.display-name="NVSentinel GPU Reset" \
+      io.k8s.description="Performs a robust NVIDIA GPU reset workflow for NVSentinel's Janitor" \
+      com.redhat.component="nvsentinel-gpu-reset"
+
+ARG DEBIAN_FRONTEND=noninteractive
+# The registry build cache reuses the apt layer below until the base image or this
+# value changes. Set it to the current date to install the latest Ubuntu security
+# fixes for curl and its libraries.
+ARG APT_REFRESH_DATE=2026-11-05
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY gpu-reset/gpu_reset.sh /usr/local/bin/gpu_reset.sh
+
+RUN chmod +x /usr/local/bin/gpu_reset.sh
+
+ENTRYPOINT ["/usr/local/bin/gpu_reset.sh"]

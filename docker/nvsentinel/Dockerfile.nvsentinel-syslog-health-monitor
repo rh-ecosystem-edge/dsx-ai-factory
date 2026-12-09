@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Syslog Health Monitor — UBI builder + UBI-minimal runtime.
+# Build context: components/nvsentinel/
+#
+# CORRECTION to NVSENTINEL-OCP-PLAN.md's assumption: this is NOT a plain
+# static Go binary. Upstream builds it with CGO_ENABLED=1 against
+# libsystemd-dev (systemd journal reading) and its runtime needs
+# libsystemd0/liblz4/libzstd (upstream's own runtime is debian-trixie-slim,
+# not a scratch/static image) — so ubi-micro (no package manager, meant for
+# static binaries) is the wrong target here. Use ubi-minimal instead, with
+# the RHEL-equivalent packages (systemd-libs, lz4-libs, libzstd), and keep
+# builder and runtime on the same UBI major version for glibc/systemd ABI
+# compatibility — same reasoning upstream applies by pairing
+# golang:*-trixie with debian:trixie-slim.
+
+ARG BUILD_TAGS="systemd"
+ARG VERSION="dev"
+ARG GIT_COMMIT="none"
+ARG BUILD_DATE="unknown"
+
+FROM registry.access.redhat.com/ubi10/go-toolset:latest AS builder
+USER root
+WORKDIR /go/src/nvsentinel
+
+# Copy the go.mod files for dependencies first
+COPY health-monitors/syslog-health-monitor/go.mod health-monitors/syslog-health-monitor/go.sum health-monitors/syslog-health-monitor/
+COPY data-models/go.mod data-models/go.sum ./data-models/
+COPY commons/go.mod commons/go.sum ./commons/
+
+# Download dependencies. Retry, because proxy.golang.org can close the connection.
+RUN --mount=type=cache,target=/go/pkg/mod \
+    cd health-monitors/syslog-health-monitor && \
+    for attempt in 1 2 3; do \
+      go mod download && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep $((attempt * 10)); \
+    done
+
+# Copy the source code
+COPY health-monitors/syslog-health-monitor/ health-monitors/syslog-health-monitor/
+COPY data-models/ data-models/
+COPY commons/ commons/
+
+ENV CGO_ENABLED=1
+
+RUN dnf install -y --allowerasing \
+        systemd-devel \
+        pkgconf-pkg-config \
+    && dnf clean all
+
+RUN cd health-monitors/syslog-health-monitor && \
+    CGO_ENABLED=1 go build -tags "${BUILD_TAGS}" -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${GIT_COMMIT} -X main.date=${BUILD_DATE}" -o syslog-health-monitor main.go
+
+FROM registry.access.redhat.com/ubi10/ubi-minimal:latest AS runtime
+
+LABEL name="nvsentinel-syslog-health-monitor" \
+      summary="NVSentinel Syslog Health Monitor" \
+      description="Syslog-based health monitoring for NVSentinel" \
+      io.k8s.display-name="NVSentinel Syslog Health Monitor" \
+      io.k8s.description="Syslog-based health monitoring for NVSentinel" \
+      com.redhat.component="nvsentinel-syslog-health-monitor"
+
+RUN microdnf install -y \
+        systemd-libs \
+        lz4-libs \
+        libzstd \
+        ca-certificates \
+    && microdnf clean all
+
+COPY --from=builder /go/src/nvsentinel/health-monitors/syslog-health-monitor/syslog-health-monitor /app/syslog-health-monitor
+
+ENTRYPOINT ["/app/syslog-health-monitor"]
