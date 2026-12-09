@@ -85,6 +85,10 @@ git add components/<component>
 git commit -s -m "components/<component>: update to <new-tag>"
 ```
 
+If this component has a Dockerfile we maintain ourselves (`docker/<component>/`)
+or a values overlay depending on specific upstream keys, also run the
+drift check in `DRIFT-CHECKLIST.md` before merging the bump.
+
 ### Release branches
 
 Releases follow the `YY.MM` naming convention (e.g., `26.10`). Each release branch is
