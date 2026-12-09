@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel File Server Cleanup — full UBI port (no CUDA/DCGM dependency).
+# Build context: components/nvsentinel/
+# Upstream build recipe: log-collector/Dockerfile.cleanup
+#
+# Pure Python/poetry, no CUDA dependency. Builder and runtime both use the
+# same UBI python image rather than ubi-micro: ubi-micro ships no python
+# interpreter, and copying a venv across onto it adds complexity this small
+# image doesn't need. No existing Python-UBI pattern elsewhere in this repo
+# to match yet — this is the first one.
+#
+# ubi9/python-312, not ubi10: confirmed via the registry (registry.access.
+# redhat.com/ubi10/python-312 404s, "Repo not found") that Red Hat hasn't
+# published any UBI10 python language-runtime image yet, in any version —
+# ubi9/python-312 is the real, existing equivalent.
+
+FROM registry.access.redhat.com/ubi9/python-312:latest AS build
+
+USER root
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install poetry==2.5.1 poetry-plugin-export==1.10.1
+
+ENV POETRY_NO_INTERACTION=1 \
+    POETRY_VIRTUALENVS_IN_PROJECT=1 \
+    POETRY_VIRTUALENVS_CREATE=1 \
+    POETRY_CACHE_DIR=/tmp/poetry_cache
+
+WORKDIR /app
+
+COPY log-collector/pyproject.toml ./
+COPY log-collector/poetry.lock ./
+COPY log-collector/file_server_cleanup ./file_server_cleanup
+RUN --mount=type=cache,target=/tmp/poetry_cache \
+    poetry build --format wheel
+RUN poetry export --format requirements.txt --output constraints.txt --without-hashes
+
+FROM registry.access.redhat.com/ubi9/python-312:latest AS runtime
+
+LABEL name="nvsentinel-file-server-cleanup" \
+      summary="NVSentinel File Server Cleanup" \
+      description="Cleans up stale artifacts from NVSentinel's in-cluster file server" \
+      io.k8s.display-name="NVSentinel File Server Cleanup" \
+      io.k8s.description="Cleans up stale artifacts from NVSentinel's in-cluster file server" \
+      com.redhat.component="nvsentinel-file-server-cleanup"
+
+USER root
+ENV PYTHONUNBUFFERED=1
+
+COPY --from=build /app/dist/*.whl ./
+COPY --from=build /app/constraints.txt ./
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install ./file_server_cleanup*.whl --constraint constraints.txt
+
+USER 1001
+
+CMD ["file_server_cleanup"]

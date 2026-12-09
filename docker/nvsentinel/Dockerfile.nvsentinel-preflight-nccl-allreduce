@@ -1,0 +1,87 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Preflight NCCL All-Reduce Check — UBI Python builder, NVIDIA
+# PyTorch runtime kept.
+# Build context: components/nvsentinel/
+#
+# Only the build stage is UBI-ified. The runtime needs NCCL/CUDA bundled in
+# the PyTorch NGC image for the multi-node all-reduce benchmark — a real
+# runtime dependency, not a base-image choice. See NVSENTINEL-OCP-PLAN.md §2.
+
+ARG VERSION="0.1.0"
+
+# ubi9, not ubi10: Red Hat hasn't published a UBI10 python image yet (see
+# Dockerfile.nvsentinel-file-server-cleanup for the registry check).
+FROM registry.access.redhat.com/ubi9/python-312:latest AS build
+
+ARG VERSION
+
+USER root
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install poetry==2.5.1 poetry-plugin-export==1.10.1
+
+ENV POETRY_NO_INTERACTION=1 \
+    POETRY_VIRTUALENVS_IN_PROJECT=1 \
+    POETRY_VIRTUALENVS_CREATE=1 \
+    POETRY_CACHE_DIR=/tmp/poetry_cache
+
+WORKDIR /app
+
+COPY preflight-checks/nccl-allreduce/ .
+
+# Update version if it's a valid semver (skip for branch names)
+RUN if echo "${VERSION}" | grep -qE '^v?[0-9]+\.[0-9]+'; then \
+        poetry version $(echo "${VERSION}" | sed 's/^v//'); \
+    fi
+RUN --mount=type=cache,target=/tmp/poetry_cache \
+    poetry build --format wheel
+
+# Export requirements for installation without torch (provided by base image)
+RUN poetry export --format requirements.txt --output constraints.txt --without-hashes
+
+# Digest-pinned, same as upstream's own Dockerfile.
+FROM nvcr.io/nvidia/pytorch:26.11-py3@sha256:0d31ce7e80cda1b1f07357004530a2f41d6754a6ddae28af508134c63c59fe0b AS runtime
+
+LABEL name="nvsentinel-preflight-nccl-allreduce" \
+      summary="NVSentinel Preflight NCCL All-Reduce Check" \
+      description="Multi-node NCCL all-reduce preflight check for NVSentinel" \
+      io.k8s.display-name="NVSentinel Preflight NCCL All-Reduce Check" \
+      io.k8s.description="Multi-node NCCL all-reduce preflight check for NVSentinel" \
+      com.redhat.component="nvsentinel-preflight-nccl-allreduce"
+
+ARG VERSION
+
+RUN rm -f /usr/local/bin/uv /usr/local/bin/uvx
+
+# Remove the NGC image's bundled EFA/OFI-NCCL stack and stale RDMA libs (see
+# upstream's own comment: avoids ABI mismatches with the host's libfabric on
+# AWS; no-op on non-AWS platforms).
+RUN rm -rf /opt/amazon /usr/lib/x86_64-linux-gnu/libefa.so*
+
+COPY --from=build /app/dist/*.whl /tmp/
+COPY --from=build /app/constraints.txt /tmp/
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install /tmp/nvsentinel_nccl_allreduce*.whl \
+        --constraint /tmp/constraints.txt && \
+    rm -rf /tmp/*.whl /tmp/constraints.txt
+
+COPY preflight-checks/nccl-allreduce/scripts/entrypoint.py /app/entrypoint.py
+RUN chmod +x /app/entrypoint.py
+
+WORKDIR /app
+
+ENV GANG_CONFIG_DIR=/etc/preflight \
+    GANG_TIMEOUT_SECONDS=600 \
+    BW_THRESHOLD_GBPS=100 \
+    MESSAGE_SIZES="4G,8G" \
+    BENCHMARK_ITERS=20 \
+    WARMUP_ITERS=5 \
+    LOG_LEVEL=info \
+    PYTHONUNBUFFERED=1
+
+# Running as root because NCCL tests require GPU device access (preserved
+# from upstream — not a Red Hat-specific choice).
+
+ENTRYPOINT ["python3", "/app/entrypoint.py"]

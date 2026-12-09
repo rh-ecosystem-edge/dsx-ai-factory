@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Event Exporter — UBI-based image for NVSentinel's event-exporter
+# module (ko-built upstream; this Dockerfile replaces that build path).
+# Build context: components/nvsentinel/ (submodule root — required: event-exporter
+# depends on sibling modules under local 'replace' directives in its go.mod).
+# Upstream build recipe: .ko.yaml (id: event-exporter)
+
+ARG VERSION="dev"
+ARG GIT_COMMIT="none"
+ARG BUILD_DATE="unknown"
+
+FROM registry.access.redhat.com/ubi10/go-toolset:latest AS builder
+USER root
+ENV CGO_ENABLED=0
+WORKDIR /workspace
+
+# go.mod/go.sum first for layer caching, then full source — same pattern
+# upstream's own Dockerfiles use for cross-module Go builds (see
+# metadata-collector/Dockerfile, health-monitors/syslog-health-monitor/Dockerfile).
+COPY event-exporter/go.mod event-exporter/go.sum ./event-exporter/
+COPY commons/go.mod commons/go.sum ./commons/
+COPY data-models/go.mod data-models/go.sum ./data-models/
+COPY store-client/go.mod store-client/go.sum ./store-client/
+
+WORKDIR /workspace/event-exporter
+# Retry go mod download, because proxy.golang.org can close the connection.
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    for attempt in 1 2 3; do \
+      go mod download && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep $((attempt * 10)); \
+    done
+
+WORKDIR /workspace
+COPY event-exporter/ event-exporter/
+COPY commons/ commons/
+COPY data-models/ data-models/
+COPY store-client/ store-client/
+
+ARG VERSION
+ARG GIT_COMMIT
+ARG BUILD_DATE
+WORKDIR /workspace/event-exporter
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath \
+        -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${GIT_COMMIT} -X main.date=${BUILD_DATE}" \
+        -o /app/event-exporter \
+        .
+
+FROM registry.access.redhat.com/ubi10/ubi-micro:latest
+
+LABEL name="nvsentinel-event-exporter" \
+      summary="NVSentinel Event Exporter" \
+      description="Health events exporter for streaming health events to external analytics platforms" \
+      io.k8s.display-name="NVSentinel Event Exporter" \
+      io.k8s.description="Health events exporter for streaming health events to external analytics platforms" \
+      com.redhat.component="nvsentinel-event-exporter"
+
+COPY --from=builder /app/event-exporter /app/event-exporter
+
+# ubi-micro has no shell/useradd; a bare numeric UID needs no /etc/passwd
+# entry for a static binary that doesn't do username lookups.
+USER 65532
+
+ENTRYPOINT ["/app/event-exporter"]

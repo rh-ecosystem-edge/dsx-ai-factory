@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Health Events Analyzer — UBI-based image for NVSentinel's health-events-analyzer
+# module (ko-built upstream; this Dockerfile replaces that build path).
+# Build context: components/nvsentinel/ (submodule root — required: health-events-analyzer
+# depends on sibling modules under local 'replace' directives in its go.mod).
+# Upstream build recipe: .ko.yaml (id: health-events-analyzer)
+
+ARG VERSION="dev"
+ARG GIT_COMMIT="none"
+ARG BUILD_DATE="unknown"
+
+FROM registry.access.redhat.com/ubi10/go-toolset:latest AS builder
+USER root
+ENV CGO_ENABLED=0
+WORKDIR /workspace
+
+# go.mod/go.sum first for layer caching, then full source — same pattern
+# upstream's own Dockerfiles use for cross-module Go builds (see
+# metadata-collector/Dockerfile, health-monitors/syslog-health-monitor/Dockerfile).
+COPY health-events-analyzer/go.mod health-events-analyzer/go.sum ./health-events-analyzer/
+COPY commons/go.mod commons/go.sum ./commons/
+COPY data-models/go.mod data-models/go.sum ./data-models/
+COPY store-client/go.mod store-client/go.sum ./store-client/
+
+WORKDIR /workspace/health-events-analyzer
+# Retry go mod download, because proxy.golang.org can close the connection.
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    for attempt in 1 2 3; do \
+      go mod download && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep $((attempt * 10)); \
+    done
+
+WORKDIR /workspace
+COPY health-events-analyzer/ health-events-analyzer/
+COPY commons/ commons/
+COPY data-models/ data-models/
+COPY store-client/ store-client/
+
+ARG VERSION
+ARG GIT_COMMIT
+ARG BUILD_DATE
+WORKDIR /workspace/health-events-analyzer
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath \
+        -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${GIT_COMMIT} -X main.date=${BUILD_DATE}" \
+        -o /app/health-events-analyzer \
+        .
+
+FROM registry.access.redhat.com/ubi10/ubi-micro:latest
+
+LABEL name="nvsentinel-health-events-analyzer" \
+      summary="NVSentinel Health Events Analyzer" \
+      description="Fault remediation service for rapid node-level issue resolution in GPU-accelerated Kubernetes environments" \
+      io.k8s.display-name="NVSentinel Health Events Analyzer" \
+      io.k8s.description="Fault remediation service for rapid node-level issue resolution in GPU-accelerated Kubernetes environments" \
+      com.redhat.component="nvsentinel-health-events-analyzer"
+
+COPY --from=builder /app/health-events-analyzer /app/health-events-analyzer
+
+# ubi-micro has no shell/useradd; a bare numeric UID needs no /etc/passwd
+# entry for a static binary that doesn't do username lookups.
+USER 65532
+
+ENTRYPOINT ["/app/health-events-analyzer"]

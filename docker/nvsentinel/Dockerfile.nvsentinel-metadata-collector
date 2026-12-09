@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Metadata Collector — UBI Go builder, NVIDIA CUDA runtime kept.
+# Build context: components/nvsentinel/
+#
+# Only the build stage is UBI-ified. Upstream's runtime base
+# (nvcr.io/nvidia/cuda:...-base-ubuntu22.04) is a real CUDA client-library
+# dependency, not a base-image choice we can switch away from. See
+# NVSENTINEL-OCP-PLAN.md §2.
+
+ARG VERSION="dev"
+ARG GIT_COMMIT="none"
+ARG BUILD_DATE="unknown"
+
+FROM registry.access.redhat.com/ubi10/go-toolset:latest AS builder
+USER root
+WORKDIR /workspace
+
+COPY commons/ commons/
+COPY data-models/ data-models/
+
+COPY metadata-collector/go.mod metadata-collector/go.sum metadata-collector/
+WORKDIR /workspace/metadata-collector
+# Retry go mod download, because proxy.golang.org can close the connection.
+RUN for attempt in 1 2 3; do \
+      go mod download && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep $((attempt * 10)); \
+    done
+
+COPY metadata-collector/ .
+
+# CGO_ENABLED=1 preserved from upstream's own Dockerfile (not 0 like most
+# other nvsentinel Go builds here) — this module links against a cgo
+# dependency upstream relies on; don't flip it to 0 without checking why.
+RUN CGO_ENABLED=1 GOOS=linux go build -a -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${GIT_COMMIT} -X main.date=${BUILD_DATE}" -o metadata-collector .
+
+FROM nvcr.io/nvidia/cuda:13.5.0-base-ubuntu22.04@sha256:4df174aaa911425cc8ab5beb6f897dfeafa92f03884c25176db134743f6e3736
+
+LABEL name="nvsentinel-metadata-collector" \
+      summary="NVSentinel Metadata Collector" \
+      description="Collects node/GPU metadata for NVSentinel" \
+      io.k8s.display-name="NVSentinel Metadata Collector" \
+      io.k8s.description="Collects node/GPU metadata for NVSentinel" \
+      com.redhat.component="nvsentinel-metadata-collector"
+
+RUN groupadd -r nvsentinel && useradd -r -g nvsentinel nvsentinel
+
+WORKDIR /app
+
+COPY --from=builder --chown=nvsentinel:nvsentinel /workspace/metadata-collector/metadata-collector .
+
+USER nvsentinel
+
+ENTRYPOINT ["/app/metadata-collector"]
