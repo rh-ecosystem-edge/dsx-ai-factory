@@ -310,6 +310,111 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ---------------------------------------------------------------------------
+  # Publish NVSentinel images — build.yml only validates these build (push:
+  # false); this is the job that actually makes them pullable. All 29 share
+  # the submodule root as build context.
+  # ---------------------------------------------------------------------------
+  publish-nvsentinel:
+    needs: versions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.versions.outputs.nvsentinel }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - name: nvsentinel-csp-health-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-csp-health-monitor
+          - name: nvsentinel-event-exporter
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-event-exporter
+          - name: nvsentinel-fault-quarantine
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-fault-quarantine
+          - name: nvsentinel-fault-remediation
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-fault-remediation
+          - name: nvsentinel-file-server-cleanup
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-file-server-cleanup
+          - name: nvsentinel-gpu-health-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-gpu-health-monitor
+          - name: nvsentinel-gpu-reset
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-gpu-reset
+          - name: nvsentinel-health-events-analyzer
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-health-events-analyzer
+          - name: nvsentinel-janitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-janitor
+          - name: nvsentinel-janitor-provider
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-janitor-provider
+          - name: nvsentinel-kubernetes-object-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-kubernetes-object-monitor
+          - name: nvsentinel-labeler
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-labeler
+          - name: nvsentinel-lifecycle-manager
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-lifecycle-manager
+          - name: nvsentinel-log-collector
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-log-collector
+          - name: nvsentinel-maintenance-notifier
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-maintenance-notifier
+          - name: nvsentinel-metadata-collector
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-metadata-collector
+          - name: nvsentinel-nic-health-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-nic-health-monitor
+          - name: nvsentinel-node-drainer
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-node-drainer
+          - name: nvsentinel-nvcre-certification-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-nvcre-certification-monitor
+          - name: nvsentinel-nvhv-health-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-nvhv-health-monitor
+          - name: nvsentinel-nvidia-labeler
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-nvidia-labeler
+          - name: nvsentinel-platform-connectors
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-platform-connectors
+          - name: nvsentinel-pod-device-mapper
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-pod-device-mapper
+          - name: nvsentinel-preflight
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-preflight
+          - name: nvsentinel-preflight-dcgm-diag
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-preflight-dcgm-diag
+          - name: nvsentinel-preflight-nccl-allreduce
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-preflight-nccl-allreduce
+          - name: nvsentinel-preflight-nccl-loopback
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-preflight-nccl-loopback
+          - name: nvsentinel-slurm-drain-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-slurm-drain-monitor
+          - name: nvsentinel-syslog-health-monitor
+            dockerfile: docker/nvsentinel/Dockerfile.nvsentinel-syslog-health-monitor
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: components/nvsentinel/
+          file: ${{ matrix.image.dockerfile }}
+          push: true
+          tags: |
+            ${{ env.IMAGE_REGISTRY }}/${{ matrix.image.name }}:${{ env.VERSION }}
+            ${{ env.IMAGE_REGISTRY }}/${{ matrix.image.name }}:${{ github.ref_name }}
+            ${{ env.IMAGE_REGISTRY }}/${{ matrix.image.name }}:latest
+          build-args: VERSION=${{ env.VERSION }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ---------------------------------------------------------------------------
   # Publish upstream component charts as OCI artifacts
   # (nico, nico-rest, rack-manager, topograph — referenced by deployments)
   # ---------------------------------------------------------------------------
