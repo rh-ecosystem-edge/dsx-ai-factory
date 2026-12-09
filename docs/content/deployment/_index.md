@@ -24,6 +24,7 @@ on the bare-metal AI Factory compute nodes.
 | [Registering a site and deploying NICo](./04-site-registration/) | NICo Core, site-agent, RMS | `nico`, `rack-manager` → `nico-system` |
 | [Deploying RHEL](./02-rhel/) | NICo provisions RHEL on AI Factory nodes | — |
 | [Deploying OpenShift](./03-openshift/) | NICo provisions RHCOS workers | — |
+| [Deploying NVSentinel](./05-nvsentinel/) | GPU/NIC health monitoring, quarantine, drain | `nvsentinel-infra`, `nvsentinel` → `nvsentinel` |
 
 All steps after network prerequisites are automated by the `Makefile` in this
 repository. See `make help` for a full list of targets.
