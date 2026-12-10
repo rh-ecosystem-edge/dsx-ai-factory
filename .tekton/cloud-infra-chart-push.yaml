@@ -129,6 +129,8 @@ spec:
         value: $(params.image-expires-after)
       - name: enableSymlinkCheck
         value: "false"
+      - name: submodules
+        value: "false"
       runAfter:
       - init
       taskRef:
