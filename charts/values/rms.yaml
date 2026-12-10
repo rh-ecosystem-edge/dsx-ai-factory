@@ -1,11 +1,71 @@
-# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+#
+# Values for deploying RMS against the NICo site profile deployed by
+# charts/site-infra (make deploy-site-infra). Select with:
+#   make deploy-rms RMS_VALUES=charts/values/rms.yaml
+# (the default, charts/values/nv-rms.yaml, is the no-hardware dev profile).
+#
+#   - External database mode against the shared Crunchy PostgreSQL cluster
+#     (nico-site-pg). The `rms` database and role are provisioned by the
+#     site-infra chart when rms.enabled is true there.
+#   - Credentials come from the Crunchy PGO user Secret, which publishes the
+#     role name under the `user` key (not `username`); consumed directly via
+#     database.credentialsSecretKeys (upstream nv-rms main, PRs #30/#31).
+#   - API server TLS issued by cert-manager from the site's `site-issuer`
+#     ClusterIssuer (same CA as the rest of the site profile).
 global:
   image:
     tag: latest
     pullPolicy: IfNotPresent
 
+# Install into the NICo site namespace alongside the rest of the site profile.
+namespace: nico-system
+
 apiServer:
   image:
     repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nv-rms
-    tag: latest
+    # No tag here: it resolves from global.image.tag (set by make deploy-rms
+    # via IMAGE_TAG), then the chart appVersion.
+  # hostPath is not permitted under the restricted PodSecurity enforced on
+  # nico-system; use a chart-owned PVC for firmware artifacts instead.
+  firmwarePvc:
+    create: true
+    size: 5Gi
+  # Single replica mounting a ReadWriteOnce PVC: Recreate avoids a rolling
+  # update's surge pod failing to mount the claim while the old pod holds it.
+  strategy:
+    type: Recreate
+  # The SNO/site profile has no Prometheus Operator with a matching selector.
+  serviceMonitor:
+    enabled: false
+
+databaseMode: external
+
+# The rms database is owned by the site-infra chart (provisioned on
+# nico-site-pg and reconciled by its nico-site-rms-db hook Job), so RMS must
+# not drop it on uninstall — that would break the next deploy-rms until
+# deploy-site-infra runs again.
+dropDatabaseOnUninstall: false
+
+database:
+  host: nico-site-pg-primary.nico-system.svc.cluster.local
+  port: "5432"
+  name: rms
+  # Crunchy PGO user Secret for the rms role (created by site-infra).
+  credentialsSecret: nico-site-pg-pguser-rms
+  sslMode: require
+  # Crunchy PGO publishes the role name under `user`, not `username`.
+  credentialsSecretKeys:
+    username: user
+
+certificates:
+  enabled: true
+  issuerRef:
+    name: site-issuer
+    kind: ClusterIssuer
+
+grafana:
+  dashboard:
+    # No Grafana with the dashboard sidecar in the site profile.
+    enabled: false
