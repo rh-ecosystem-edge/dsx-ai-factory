@@ -7,7 +7,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/adrienverge/yamllint
-    rev: v1.37.0
+    rev: v1.38.0
     hooks:
       - id: yamllint
         # Helm templates (charts/*/templates/) mix Go template syntax with YAML;
