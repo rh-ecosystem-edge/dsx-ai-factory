@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Requests a real admin client certificate from the already-existing
+# nico-admin-ca-issuer (cert-manager Issuer in nico-system), for use with
+# nico-admin-cli against nico-api's admin gRPC endpoint.
+#
+# Prerequisite: nico-core-launchpad.yaml's nico-api.auth.additionalIssuerCns
+# must include "nico-admin-ca" and be deployed (see launchpad/LAUNCHPAD-DEPLOYMENT.md),
+# or nico-api will reject this cert even though it's issued and TLS-trusted.
+#
+# Apply with: oc apply -f admin-client-cert.yaml
+# Then read the issued cert/key from the "nico-admin-client-cert" Secret it creates.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nico-admin-client
+  namespace: nico-system
+spec:
+  secretName: nico-admin-client-cert
+  commonName: launchpad-admin
+  subject:
+    organizations:
+      - RedHat
+    organizationalUnits:
+      - site-admins
+  usages:
+    - client auth
+  issuerRef:
+    name: nico-admin-ca-issuer
+    kind: Issuer
+  duration: 8760h  # 1 year
+  privateKey:
+    algorithm: ECDSA
+    size: 256

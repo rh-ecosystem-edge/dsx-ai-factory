@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Let OpenShift assign the namespace UID/GID and remove SYS_PTRACE. Keep
+# hostUsers unset so the pod uses restricted-v2; restricted-v3's user
+# namespace causes setgroups failures with this PXE image. Ported from
+# ncp-dsx-nico-deploy's
+# helm/kustomize/nico-core/patches/fix-pxe-security-context.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nico-pxe
+spec:
+  template:
+    spec:
+      securityContext:
+        fsGroup: null
+      containers:
+        - name: nico-pxe
+          securityContext:
+            runAsUser: null
+            runAsGroup: null
+            capabilities:
+              add: []
