@@ -6,7 +6,7 @@
 	url = https://github.com/NVIDIA/NVSentinel
 [submodule "components/fia"]
 	path = components/fia
-	url = https://github.com/dsx-ai-factory/fleet-intelligence-agent
+	url = https://github.com/kaponco/fleet-intelligence-agent
 [submodule "components/rms"]
 	path = components/nv-rms
 	url = https://github.com/fabiendupont/nv-rms
