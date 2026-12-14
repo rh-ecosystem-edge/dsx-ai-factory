@@ -1,0 +1,36 @@
+# Optional cloud bootstrap settings. Uncomment the parent keys and settings you need.
+# Pass this file to the cloud infrastructure release with -f.
+# Custom Route and Secret references need matching access for the Job service account.
+
+# bootstrap:
+#   enabled: true
+#   image: quay.io/example/nico-bootstrap:tag
+#   config:
+#     schemaVersion: 1
+#     keycloak:
+#       baseURL: https://keycloak.example.com # Overrides Route discovery.
+#       route:
+#         name: keycloak
+#         namespace: rhbk-operator
+#       admin:
+#         realm: master
+#         clientId: admin-cli
+#         secretRef:
+#           name: keycloak-admin-secret
+#           namespace: rhbk-operator
+#           usernameKey: username
+#           passwordKey: password
+#       service:
+#         realm: nico
+#         clientId: ncx-service
+#     api:
+#       baseURL: https://nico-api.example.com # Overrides Route discovery.
+#       route:
+#         name: nico-rest-api
+#         namespace: nico-rest
+#       org: ncx # Defaults to the organization installed by the chart.
+#     tls:
+#       caSecretRef:
+#         name: nico-root-ca-secret
+#         namespace: cert-manager
+#         key: ca.crt # Set to the key that holds the endpoint trust bundle.

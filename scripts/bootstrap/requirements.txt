@@ -1,0 +1,4 @@
+requests>=2.32,<3
+kubernetes>=32,<35
+PyYAML>=6.0.2,<7
+cryptography>=44

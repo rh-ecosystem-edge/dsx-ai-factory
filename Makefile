@@ -59,9 +59,9 @@ NVSENTINEL_VALUES     := charts/values/nvsentinel.yaml
 # Site selection. Set SITE= in deploy.env or on the CLI.
 # Per-site values files follow the naming convention charts/values/nico-core-<SITE>.yaml.
 SITE          ?=
-SITE_VALUES   ?= $(if $(SITE),charts/values/nico-core-$(SITE).yaml,$(NICO_CORE_VALUES))
+SITE_VALUES   ?= $(if $(SITE),charts/values/nico-core-defaults.yaml,$(NICO_CORE_VALUES))
 PREREQS_VALUES   ?= $(if $(SITE),charts/values/prereqs-$(SITE).yaml)
-SITE_INFRA_VALUES ?= $(if $(SITE),charts/values/infra-site-$(SITE).yaml)
+SITE_INFRA_VALUES ?= $(if $(SITE),charts/values/infra-site-defaults.yaml)
 
 # Data-plane MetalLB VIP (provisioning network). Resolved per site from deploy.env:
 #   DATAPLANE_VIP_MYSITE=172.16.10.100
@@ -251,6 +251,8 @@ deploy-cloud-infra: helm-dep-build ## Deploy cloud infrastructure (Temporal, Key
 		$(if $(KEYCLOAK_CLIENT_SECRET),--set nico-rest-common.secrets.keycloakClientSecret.value="$(KEYCLOAK_CLIENT_SECRET)")
 
 deploy-cloud: ## Deploy NICo REST API services
+	# The REST API loads Keycloak signing keys at startup.
+	oc wait -n rhbk-operator --for=condition=Done keycloakrealmimport/nico-realm --timeout=5m
 	helm upgrade --install -n nico-rest nico-rest \
 		$(NICO_REST_CHART) --wait --timeout 10m \
 		-f $(NICO_REST_VALUES) \
@@ -532,12 +534,12 @@ deploy-nvsentinel: deploy-nvsentinel-infra ## Deploy NVSentinel (set SNO=1 to la
 
 new-site: ## Create per-site values files scaffold (SITE=<name> required)
 	@[ -n "$(SITE)" ] || { echo "ERROR: SITE required, e.g. make new-site SITE=mysite"; exit 1; }
-	@[ ! -f charts/values/nico-core-$(SITE).yaml ] || \
-		{ echo "ERROR: charts/values/nico-core-$(SITE).yaml already exists"; exit 1; }
+	@[ ! -f charts/values/nico-core-defaults.yaml ] || \
+		{ echo "ERROR: charts/values/nico-core-defaults.yaml already exists"; exit 1; }
 	@mkdir -p charts/values
-	@cp charts/values/nico-core-example.yaml charts/values/nico-core-$(SITE).yaml 2>/dev/null || \
-		{ echo "# Site values for $(SITE) — fill in siteConfig, DHCP subnets, and DNS" > charts/values/nico-core-$(SITE).yaml; }
-	@echo "✓ Created charts/values/nico-core-$(SITE).yaml"
+	@cp charts/values/nico-core-example.yaml charts/values/nico-core-defaults.yaml 2>/dev/null || \
+		{ echo "# Site values for $(SITE) — fill in siteConfig, DHCP subnets, and DNS" > charts/values/nico-core-defaults.yaml; }
+	@echo "✓ Created charts/values/nico-core-defaults.yaml"
 	@echo ""
 	@echo "Add to deploy.env:"
 	@echo "  SITE=$(SITE)"

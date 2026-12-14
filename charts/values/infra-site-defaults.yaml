@@ -1,0 +1,44 @@
+# Bootstrap test overlay. Set the site's real pools and peers before enabling MetalLB.
+metallb:
+  enabled: false
+
+# Uncomment the bootstrap settings you need. Custom Secret references need
+# matching access for the Job service account.
+bootstrap:
+  # enabled: true
+  # image: quay.io/example/nico-bootstrap:tag
+  # siteScript: "" # Local test override supplied with --set-file.
+  config:
+    # schemaVersion: 1
+    registration:
+      siteName: my-site # Replace with your site name.
+      # siteId: 00000000-0000-0000-0000-000000000000 # Optional existing site UUID.
+      # description: Managed by Helm
+      # cloud:
+      #   apiURL: https://nico-api.example.com # Defaults to the installed REST Route.
+      #   tokenURL: https://keycloak.example.com/realms/nico/protocol/openid-connect/token
+      #   org: ncx
+      #   credentialSecretRef:
+      #     name: nico-site-registration-client
+      #     namespace: nico-system
+      #     clientSecretKey: client-secret
+      #     clientIdKey: client-id # Omit to use ncx-service.
+      #   caSecretRef:
+      #     name: cloud-endpoint-ca
+      #     namespace: nico-system
+      #     key: ca.crt
+      #   credentialsURL: https://nico-rest-site-manager.nico-rest:8100/v1/sitecreds
+      #   credentialsCASecretRef:
+      #     name: nico-root-ca-secret
+      #     namespace: cert-manager
+      #     key: ca.crt
+    # vault:
+    #   endpoint: https://vault.nico-system.svc:8200
+    #   caSecretRef:
+    #     name: vault-tls
+    #     namespace: nico-system
+    #     key: ca.crt
+    #   bootstrapCredentialSecretRef:
+    #     name: vault-unseal-secret
+    #     namespace: nico-system
+    #     key: root-token
