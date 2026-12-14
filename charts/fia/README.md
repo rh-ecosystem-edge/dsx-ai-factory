@@ -2,13 +2,14 @@
 
 Build the chart dependency from the checked-out FIA submodule. To install or
 upgrade the existing `fia` release with the SCC opt-in and the amd64 agent
-image, run these commands from the parent repository root.
+image, run these commands from the parent repository root. Set the
+repository and tag to the agent image you built (see `docker/fia/Dockerfile`).
 
 ```bash
 helm dependency build charts/fia
 helm upgrade --install fia charts/fia --namespace fia --create-namespace \
   --set openshift.grantPrivilegedSCC=true \
-  --set-string fleet-intelligence-agent.image.repository=quay.io/rh-ee-skapon/fleetint \
+  --set-string fleet-intelligence-agent.image.repository=<your-registry>/fleetint \
   --set-string fleet-intelligence-agent.image.tag=ubi10-amd64
 ```
 

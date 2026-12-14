@@ -11,14 +11,14 @@ GPU nodes labeled for standalone DCGM. The Helm installer needs permission to
 bind the OpenShift `privileged` SCC role to the agent service account.
 
 From the repository root, build the local chart dependency and install FIA.
-The example uses the published AMD64 test image. Set the repository and tag to
-match your build and node architecture.
+Set the repository and tag to the agent image you built (see
+`docker/fia/Dockerfile`) and to your node architecture.
 
 ```bash
 helm dependency build charts/fia --skip-refresh
 helm upgrade --install fia charts/fia -n fia --create-namespace \
   --set openshift.grantPrivilegedSCC=true \
-  --set-string fleet-intelligence-agent.image.repository=quay.io/rh-ee-skapon/fleetint \
+  --set-string fleet-intelligence-agent.image.repository=<your-registry>/fleetint \
   --set-string fleet-intelligence-agent.image.tag=ubi10-amd64
 ```
 
@@ -52,7 +52,7 @@ administrator. Save the SAK in a private file and set
 oc -n fia create secret generic fia-gateway-sak --from-file=sak-token=/path/to/sak
 helm upgrade fia charts/fia -n fia --reuse-values \
   --set fleet-intelligence-agent.otelGateway.enabled=true \
-  --set-string fleet-intelligence-agent.otelGateway.image.repository=quay.io/rh-ee-skapon/fleetint-otelcol \
+  --set-string fleet-intelligence-agent.otelGateway.image.repository=<your-registry>/fleetint-otelcol \
   --set-string fleet-intelligence-agent.otelGateway.image.tag=ubi10-amd64 \
   --set-string fleet-intelligence-agent.otelGateway.enroll.existingSecret=fia-gateway-sak \
   --set-string "fleet-intelligence-agent.otelGateway.enroll.endpoint=${FIA_GATEWAY_ENROLL_ENDPOINT:?}" \

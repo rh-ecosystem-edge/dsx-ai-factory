@@ -49,6 +49,13 @@ RUN set -eux; \
 
 COPY --from=build /out/fleetint /usr/bin/fleetint
 
+# Runs as root: the agent needs privileged access to dmidecode/pciutils/kmod
+# for hardware and GPU inventory collection. The Helm chart's pod
+# securityContext (privileged: true, runAsUser: 0) and OpenShift SCC
+# rolebinding grant this at deploy time; this is set explicitly here to
+# match rather than rely on the base image's default.
+USER 0
+
 EXPOSE 15133
 VOLUME ["/var/lib/fleetint"]
 
