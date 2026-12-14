@@ -254,6 +254,8 @@ deploy-cloud-infra: helm-dep-build ## Deploy cloud infrastructure (Temporal, Key
 		$(if $(KEYCLOAK_CLIENT_SECRET),--set nico-rest-common.secrets.keycloakClientSecret.value="$(KEYCLOAK_CLIENT_SECRET)")
 
 deploy-cloud: ## Deploy NICo REST API services
+	# The REST API loads Keycloak signing keys at startup.
+	oc wait -n rhbk-operator --for=condition=Done keycloakrealmimport/nico-realm --timeout=5m
 	helm upgrade --install -n nico-rest nico-rest \
 		$(NICO_REST_CHART) --wait --timeout 10m \
 		-f $(NICO_REST_VALUES) \

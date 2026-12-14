@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+{{- if .Values.bootstrap.enabled }}
+{{- $existing := lookup "batch/v1" "Job" .Release.Namespace "nico-bootstrap-cloud" }}
+{{- $suspend := true }}
+{{- if $existing }}
+{{- $suspend = $existing.spec.suspend | default false }}
+{{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: {{ .Release.Namespace }}
+spec:
+  suspend: {{ $suspend }}
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      serviceAccountName: nico-bootstrap-cloud
+      restartPolicy: Never
+      containers:
+      - name: bootstrap
+        image: {{ required "bootstrap.image is required" .Values.bootstrap.image | quote }}
+        args:
+        - cloud-bootstrap.py
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        volumeMounts:
+        - name: config
+          mountPath: /etc/nico/bootstrap
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: nico-cloud-bootstrap
+{{- end }}

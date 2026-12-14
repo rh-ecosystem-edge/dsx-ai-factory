@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+{{- if .Values.bootstrap.enabled }}
+{{- $keycloakNamespace := .Values.keycloakInstance.namespace }}
+{{- $settings := dict
+  "schemaVersion" 1
+  "keycloak" (dict
+    "route" (dict "name" "keycloak" "namespace" $keycloakNamespace)
+    "admin" (dict "secretRef" (dict "name" "keycloak-admin-secret" "namespace" $keycloakNamespace)))
+  "api" (dict
+    "org" (.Values.keycloakInstance.org | default "ncx")
+    "route" (dict "name" "nico-rest-api" "namespace" .Release.Namespace))
+}}
+{{- $_ := mergeOverwrite $settings .Values.bootstrap.config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nico-cloud-bootstrap
+  namespace: {{ .Release.Namespace }}
+data:
+  cloud-bootstrap.yaml: |
+    {{- toYaml $settings | nindent 4 }}
+{{- end }}
