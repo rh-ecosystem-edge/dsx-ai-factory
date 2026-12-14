@@ -32,7 +32,7 @@ spec:
       containers:
         - name: bootstrap
           image: {{ required "bootstrap.image is required" $root.Values.bootstrap.image | quote }}
-          {{- if and $phase.config $root.Values.bootstrap.siteScript }}
+          {{- if $root.Values.bootstrap.siteScript }}
           args: [/etc/nico/bootstrap/site-bootstrap.py, {{ $phase.phase | quote }}]
           env:
             - name: PYTHONPATH
@@ -47,13 +47,13 @@ spec:
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
-          {{- if $phase.config }}
+          {{- if or $phase.config $root.Values.bootstrap.siteScript }}
           volumeMounts:
             - name: config
               mountPath: /etc/nico/bootstrap
               readOnly: true
           {{- end }}
-      {{- if $phase.config }}
+      {{- if or $phase.config $root.Values.bootstrap.siteScript }}
       volumes:
         - name: config
           configMap:

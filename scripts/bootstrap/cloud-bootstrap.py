@@ -2,7 +2,6 @@
 """Entry point for the NICo cloud bootstrap Job."""
 
 import argparse
-from base64 import b64decode
 from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
@@ -15,19 +14,13 @@ from kubernetes import client, config as kube_config
 import requests
 import yaml
 
-from bootstrap_utils import curl, oc_create_ns, oc_create_secrets, oc_exec, oc_get_pods, oc_get_secrets
+from bootstrap_utils import (
+    curl, oc_create_ns, oc_create_secrets, oc_exec, oc_get_pods, oc_get_secrets,
+    route_url, secret_value, validate_schema,
+)
 
 
 DEFAULT_CONFIG = Path("/etc/nico/bootstrap/cloud-bootstrap.yaml")
-
-
-def route_url(routes, reference):
-    """Read the assigned HTTPS host from an OpenShift Route."""
-    print(f"Reading Route {reference['namespace']}/{reference['name']}")
-    route = routes.get_namespaced_custom_object(
-        "route.openshift.io", "v1", reference["namespace"], "routes", reference["name"],
-    )
-    return "https://" + route["spec"]["host"]
 
 
 def wait_for_keycloak(message, lookup):
@@ -60,8 +53,10 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
     effective_keycloak_route.update({k: v for k, v in (keycloak.get("route") or {}).items() if k in ("name", "namespace")})
     rest_route = {"name": "nico-rest-api", "namespace": "nico-rest"}
     rest_route.update({k: v for k, v in (rest.get("route") or {}).items() if k in ("name", "namespace")})
-    keycloak_url = (keycloak.get("baseURL") or route_url(routes, effective_keycloak_route)).rstrip("/")
-    api_url = (rest.get("baseURL") or route_url(routes, rest_route)).rstrip("/")
+    keycloak_url = (keycloak.get("baseURL") or route_url(
+        routes, effective_keycloak_route["namespace"], effective_keycloak_route["name"],
+    )).rstrip("/")
+    api_url = (rest.get("baseURL") or route_url(routes, rest_route["namespace"], rest_route["name"])).rstrip("/")
     admin_realm = quote(admin.get("realm", "master"), safe="")
     realm = quote(service.get("realm", "nico"), safe="")
     client_id = service.get("clientId", "ncx-service")
@@ -80,7 +75,7 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
             "using cert-manager/nico-root-ca-secret key tls.crt"
         )
         route_ca = oc_get_secrets(k8s_core, "cert-manager", "nico-root-ca-secret")
-        certificate = b64decode(route_ca.data["tls.crt"]).decode("utf-8")
+        certificate = secret_value(route_ca, "tls.crt")
         routes.patch_namespaced_custom_object(
             "route.openshift.io", "v1", effective_keycloak_route["namespace"], "routes",
             effective_keycloak_route["name"],
@@ -106,8 +101,8 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
         f"with keys {credentials['usernameKey']} and {credentials['passwordKey']}"
     )
     secret = oc_get_secrets(k8s_core, credentials["namespace"], credentials["name"])
-    username = b64decode(secret.data[credentials["usernameKey"]]).decode("utf-8")
-    password = b64decode(secret.data[credentials["passwordKey"]]).decode("utf-8")
+    username = secret_value(secret, credentials["usernameKey"])
+    password = secret_value(secret, credentials["passwordKey"])
 
     # 	_ADMIN_TOKEN="" && \
     # 	for attempt in $$(seq 1 30); do \
@@ -209,12 +204,6 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
 
 def validate_settings(config):
     """Validate the cloud bootstrap YAML before contacting the cluster."""
-    if not isinstance(config, dict):
-        raise ValueError("expected a YAML mapping")
-    version = config.get("schemaVersion")
-    if type(version) is not int or version != 1:
-        raise ValueError("schemaVersion must be 1")
-
     route_fields = {"name": str, "namespace": str}
     identity_fields = {"realm": str, "clientId": str}
     schema = {
@@ -233,26 +222,7 @@ def validate_settings(config):
         "api": {"baseURL": str, "route": route_fields, "org": str},
         "tls": {"caSecretRef": {**route_fields, "key": str}},
     }
-    _validate_fields(config, schema)
-
-
-def _validate_fields(settings, schema, prefix=""):
-    """Validate supplied overrides before contacting the cluster."""
-    for field, value in settings.items():
-        path = f"{prefix}{field}"
-        if field not in schema:
-            raise ValueError(f"{path}: unknown field")
-        expected = schema[field]
-        if value is None and field in {"baseURL", "key"}:
-            continue
-        if isinstance(expected, dict) and isinstance(value, dict):
-            _validate_fields(value, expected, f"{path}.")
-        elif isinstance(expected, dict):
-            raise ValueError(f"{path}: expected a mapping")
-        elif not isinstance(value, expected) or (
-            isinstance(value, str) and not value.strip()
-        ):
-            raise ValueError(f"{path}: expected a non-empty string")
+    validate_schema(config, schema)
 
 
 def main():
@@ -306,7 +276,7 @@ def get_tls_verification(config, ca_bundle, k8s_core):
         name = ca_ref.get("name", "nico-root-ca-secret")
         print(f"Reading TLS CA Secret {namespace}/{name}, key {ca_ref['key']}")
         ca = oc_get_secrets(k8s_core, namespace, name)
-        ca_bundle.write(b64decode(ca.data[ca_ref["key"]]))
+        ca_bundle.write(secret_value(ca, ca_ref["key"]).encode())
         ca_bundle.flush()
         tls_verify = ca_bundle.name
     return tls_verify

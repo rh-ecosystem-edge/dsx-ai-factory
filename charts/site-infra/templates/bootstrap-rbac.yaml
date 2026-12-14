@@ -166,33 +166,6 @@ roleRef:
   kind: Role
   name: nico-ensure-console-key
 ---
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: nico-ensure-console-key
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - namespaces
-  resourceNames:
-  - {{ .Release.Namespace | quote }}
-  verbs:
-  - get
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: nico-ensure-console-key
-subjects:
-- kind: ServiceAccount
-  name: nico-ensure-console-key
-  namespace: {{ .Release.Namespace }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: nico-ensure-console-key
----
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -214,6 +187,7 @@ rules:
   resourceNames:
   - site-registration
   - nico-site-registration-client
+  - nico-roots
 - apiGroups:
   - ''
   resources:
@@ -233,33 +207,6 @@ subjects:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: nico-register-site
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: nico-register-site
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - namespaces
-  verbs:
-  - get
-  resourceNames:
-  - {{ .Release.Namespace | quote }}
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: nico-register-site
-subjects:
-- kind: ServiceAccount
-  name: nico-register-site
-  namespace: {{ .Release.Namespace }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
   name: nico-register-site
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -311,35 +258,6 @@ kind: RoleBinding
 metadata:
   name: nico-register-site
   namespace: rhbk-operator
-subjects:
-- kind: ServiceAccount
-  name: nico-register-site
-  namespace: {{ .Release.Namespace }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: nico-register-site
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: nico-register-site
-  namespace: cert-manager
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - secrets
-  verbs:
-  - get
-  resourceNames:
-  - nico-root-ca-secret
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: nico-register-site
-  namespace: cert-manager
 subjects:
 - kind: ServiceAccount
   name: nico-register-site

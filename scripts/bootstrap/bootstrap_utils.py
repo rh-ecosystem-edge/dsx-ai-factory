@@ -1,5 +1,6 @@
 """HTTP and Kubernetes helpers for the NICo bootstrap Jobs."""
 
+from base64 import b64decode
 from contextlib import closing
 import subprocess
 
@@ -68,3 +69,46 @@ def oc_create_ns(api, name):
     """Create a namespace."""
     namespace = client.V1Namespace(metadata=client.V1ObjectMeta(name=name))
     return api.create_namespace(namespace)
+
+
+def route_url(objects, namespace, name):
+    """Read the assigned HTTPS host from an OpenShift Route."""
+    print(f"Reading Route {namespace}/{name}")
+    route = objects.get_namespaced_custom_object("route.openshift.io", "v1", namespace, "routes", name)
+    return "https://" + route["spec"]["host"]
+
+
+def secret_value(secret, key):
+    """Decode one key from a Secret's base64-encoded data, raising if it's absent."""
+    if not (secret.data or {}).get(key):
+        raise ValueError(f"Missing key {key} in Secret {secret.metadata.name}")
+    return b64decode(secret.data[key]).decode()
+
+
+def validate_fields(settings, schema, prefix=""):
+    """Validate a mapping against a schema of expected field types, recursing into nested mappings."""
+    for field, value in settings.items():
+        path = f"{prefix}{field}"
+        if field not in schema:
+            raise ValueError(f"{path}: unknown field")
+        expected = schema[field]
+        if value is None:
+            continue
+        if isinstance(expected, dict) and isinstance(value, dict):
+            validate_fields(value, expected, f"{path}.")
+        elif isinstance(expected, dict):
+            raise ValueError(f"{path}: expected a mapping")
+        elif not isinstance(value, expected) or (
+            isinstance(value, str) and not value.strip()
+        ):
+            raise ValueError(f"{path}: expected a non-empty string")
+
+
+def validate_schema(config, schema):
+    """Validate a bootstrap config mapping against schema version 1, then its fields."""
+    if not isinstance(config, dict):
+        raise ValueError("expected a YAML mapping")
+    version = config.get("schemaVersion")
+    if type(version) is not int or version != 1:
+        raise ValueError("schemaVersion must be 1")
+    validate_fields(config, schema)
