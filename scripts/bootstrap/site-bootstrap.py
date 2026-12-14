@@ -2,7 +2,7 @@
 """Entry point for the NICo site bootstrap Job."""
 
 import argparse
-from base64 import b64decode, b64encode
+from base64 import b64encode
 from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
@@ -22,7 +22,9 @@ from kubernetes.client.exceptions import ApiException
 import requests
 import yaml
 
-from bootstrap_utils import curl, oc_create_ns, oc_create_secrets, oc_exec, oc_get_secrets
+from bootstrap_utils import (
+    curl, oc_create_secrets, oc_exec, oc_get_secrets, route_url, secret_value, validate_schema,
+)
 
 
 DEFAULT_CONFIG = Path("/etc/nico/bootstrap/site-bootstrap.yaml")
@@ -58,12 +60,6 @@ def optional_resource(read, *args):
         return None
 
 
-def secret_value(secret, key):
-    if not (secret.data or {}).get(key):
-        raise ValueError(f"Missing key {key} in Secret {secret.metadata.name}")
-    return b64decode(secret.data[key]).decode()
-
-
 def referenced_secret(k8s_core, reference, namespace, name):
     return oc_get_secrets(k8s_core, reference.get("namespace", namespace), reference.get("name", name))
 
@@ -75,11 +71,6 @@ def trust_bundle(stack, k8s_core, reference, namespace, name, key):
     bundle.write(certificate)
     bundle.flush()
     return bundle.name, certificate
-
-
-def route_url(objects, namespace, name):
-    route = objects.get_namespaced_custom_object("route.openshift.io", "v1", namespace, "routes", name)
-    return "https://" + route["spec"]["host"]
 
 
 def create_once(create, *args):
@@ -359,9 +350,6 @@ def ensure_console_key(settings):
     with cluster_clients() as (k8s_core, _):
         if optional_resource(oc_get_secrets, k8s_core, SITE_NAMESPACE, "ssh-host-key") is not None:
             return
-        print(f"Ensuring namespace {SITE_NAMESPACE} exists", flush=True)
-        if optional_resource(k8s_core.read_namespace, SITE_NAMESPACE) is None:
-            create_once(oc_create_ns, k8s_core, SITE_NAMESPACE)
         print(f"Generating an Ed25519 host key in {SITE_NAMESPACE}/ssh-host-key", flush=True)
         key = Ed25519PrivateKey.generate()
         create_once(oc_create_secrets, k8s_core, SITE_NAMESPACE, "ssh-host-key", {
@@ -407,9 +395,12 @@ def register_site(settings):
         ca_ref = cloud.get("caSecretRef") or {}
         verify = True
         if ca_ref:
-            verify, _ = trust_bundle(stack, k8s_core, ca_ref, "cert-manager", "nico-root-ca-secret", "tls.crt")
+            # nico-roots is the site profile's ESO-synced copy of cert-manager/nico-root-ca-secret's
+            # public certificate (no private key), kept fresh locally so bootstrap doesn't need
+            # cross-namespace access into cert-manager for anything that only needs to trust the CA.
+            verify, _ = trust_bundle(stack, k8s_core, ca_ref, SITE_NAMESPACE, "nico-roots", "ca.crt")
         manager_ca_ref = cloud.get("credentialsCASecretRef") or {}
-        ca = referenced_secret(k8s_core, manager_ca_ref, "cert-manager", "nico-root-ca-secret")
+        ca = referenced_secret(k8s_core, manager_ca_ref, SITE_NAMESPACE, "nico-roots")
         certificate = secret_value(ca, manager_ca_ref.get("key", "ca.crt"))
 
         return register_named_site(
@@ -516,8 +507,6 @@ def register_named_site(
         otp = site.get("registrationToken")
         if not otp:
             raise RuntimeError("No registration token is available. Reuse the existing registration or recover it in NICo.")
-        if optional_resource(k8s_core.read_namespace, SITE_NAMESPACE) is None:
-            create_once(oc_create_ns, k8s_core, SITE_NAMESPACE)
         existing = create_once(oc_create_secrets, k8s_core, SITE_NAMESPACE, "site-registration", {
             "site-uuid": resolved_id,
             "otp": otp,
@@ -570,6 +559,36 @@ def verify_agent(settings):
             sleep(5)
 
 
+def validate_settings(config):
+    """Validate the site bootstrap YAML before contacting the cluster."""
+    secret_ref = {"name": str, "namespace": str, "key": str}
+    schema = {
+        "schemaVersion": int,
+        "vault": {
+            "endpoint": str,
+            "caSecretRef": secret_ref,
+            "bootstrapCredentialSecretRef": secret_ref,
+        },
+        "registration": {
+            "siteName": str,
+            "siteId": str,
+            "description": str,
+            "cloud": {
+                "apiURL": str,
+                "tokenURL": str,
+                "credentialSecretRef": {
+                    "name": str, "namespace": str, "clientIdKey": str, "clientSecretKey": str,
+                },
+                "caSecretRef": secret_ref,
+                "credentialsCASecretRef": secret_ref,
+                "credentialsURL": str,
+                "org": str,
+            },
+        },
+    }
+    validate_schema(config, schema)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     phases = {
@@ -598,11 +617,11 @@ def main():
         except yaml.YAMLError:
             parser.error(f"{config_path}: invalid YAML")
 
-        if not isinstance(config, dict):
-            parser.error(f"{config_path}: expected a YAML mapping")
-        version = config.get("schemaVersion")
-        if type(version) is not int or version != 1:
-            parser.error(f"{config_path}: schemaVersion must be 1")
+        print(f"Validating {config_path} against schema version 1")
+        try:
+            validate_settings(config)
+        except ValueError as error:
+            parser.error(f"{config_path}: {error}")
 
     print(f"Starting site bootstrap phase: {args.phase}")
     phases[args.phase](config)

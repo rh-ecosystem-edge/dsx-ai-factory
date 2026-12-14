@@ -138,8 +138,6 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-core ./components/infra-controller
 
 oc -n nico-system get route nico-api-grpc >/dev/null 2>&1 ||
   oc -n nico-system create route passthrough nico-api-grpc --service=nico-api --port=grpc
-
-oc -n nico-system rollout status deployment/nico-api --timeout=120s
 ```
 
 ## Site registration
@@ -173,8 +171,6 @@ test -n "$site_uuid" &&
     --set-string "envConfig.CLUSTER_ID=$site_uuid" \
     --set-string "envConfig.TEMPORAL_SUBSCRIBE_NAMESPACE=$site_uuid" \
     --set bootstrap.enabled=false
-
-oc -n nico-system rollout status statefulset/nico-rest-site-agent --timeout=120s
 ```
 
 ```bash

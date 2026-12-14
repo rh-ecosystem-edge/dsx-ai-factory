@@ -23,8 +23,15 @@ spec:
       containers:
       - name: bootstrap
         image: {{ required "bootstrap.image is required" .Values.bootstrap.image | quote }}
+        {{- if .Values.bootstrap.cloudScript }}
+        args: [/etc/nico/bootstrap/cloud-bootstrap.py]
+        env:
+        - name: PYTHONPATH
+          value: /opt/nico/bootstrap
+        {{- else }}
         args:
         - cloud-bootstrap.py
+        {{- end }}
         securityContext:
           allowPrivilegeEscalation: false
           runAsNonRoot: true

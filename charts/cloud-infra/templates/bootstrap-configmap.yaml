@@ -21,4 +21,12 @@ metadata:
 data:
   cloud-bootstrap.yaml: |
     {{- toYaml $settings | nindent 4 }}
+  {{- with .Values.bootstrap.cloudScript }}
+  cloud-bootstrap.py: |
+    {{- . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.bootstrap.cloudUtils }}
+  bootstrap_utils.py: |
+    {{- . | nindent 4 }}
+  {{- end }}
 {{- end }}

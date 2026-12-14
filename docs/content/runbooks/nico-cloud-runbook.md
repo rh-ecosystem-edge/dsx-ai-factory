@@ -61,8 +61,6 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-rest \
   --set-file "nico-rest-common.secrets.keycloakClientSecret.value=$keycloak_client_secret_file" \
   --set-string global.image.repository=ghcr.io/rh-ecosystem-edge/dsx-ai-factory \
   --set-string global.image.tag=latest
-
-oc -n nico-rest rollout status deployment/nico-rest-api --timeout=120s
 ```
 
 ## Cloud organization bootstrap
