@@ -50,6 +50,14 @@ nico-api:
   auth:
     additionalIssuerCns:
       - "nico-root-ca"
+  # RMS is colocated in nico-system by charts/values/rms.yaml (make deploy-rms)
+  # rather than in the chart-default rack-manager namespace, so the component
+  # manager must target the nico-system Service. TLS material needs no
+  # override: nico-api's SPIFFE CA and the RMS server cert (site-issuer) are
+  # both CN=nico-root-ca, so the auto-discovered client cert satisfies RMS's
+  # mTLS requirement in both directions.
+  rms:
+    apiUrl: "https://rms-api-server.nico-system.svc.cluster.local:8801"
   # No legacy carbide-api.forge-system clients in this deployment, and we
   # don't otherwise own/create a forge-system namespace for the alias
   # Service to live in (createNamespace defaults to false upstream).
