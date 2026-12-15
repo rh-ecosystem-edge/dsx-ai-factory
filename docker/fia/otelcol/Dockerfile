@@ -29,6 +29,8 @@ RUN cp bin/fleetint-otelcol /bin/fleetint-otelcol
 
 FROM registry.access.redhat.com/ubi10/ubi-minimal:latest
 
+LABEL com.redhat.component-group="fia"
+
 COPY --from=builder /bin/fleetint-otelcol /fleetint-otelcol
 
 USER 65532:65532

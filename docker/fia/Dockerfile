@@ -31,6 +31,8 @@ RUN CGO_ENABLED=1 GOOS=${TARGETOS} GOARCH=${TARGETARCH:-$(go env GOARCH)} \
 
 FROM registry.access.redhat.com/ubi10/ubi-minimal:latest AS runtime
 
+LABEL com.redhat.component-group="fia"
+
 ARG DCGM_VERSION=4.4.2-1
 
 RUN set -eux; \

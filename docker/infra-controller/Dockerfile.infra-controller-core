@@ -126,7 +126,8 @@ LABEL name="infra-controller-core" \
       description="All Core tier binaries: API (gRPC), DNS, BMC proxy, DSX exchange consumer, DHCP, hardware health, PXE, SSH console" \
       io.k8s.display-name="Infra Controller Core" \
       io.k8s.description="NVIDIA Infra Controller Core tier" \
-      com.redhat.component="infra-controller-core"
+      com.redhat.component="infra-controller-core" \
+      com.redhat.component-group="infra-controller"
 
 COPY --from=builder /app/bin/carbide-api /opt/carbide/carbide-api
 COPY --from=builder /app/bin/carbide-dns /opt/carbide/carbide-dns

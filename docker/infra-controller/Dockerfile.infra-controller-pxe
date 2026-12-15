@@ -254,7 +254,8 @@ RUN --mount=type=secret,id=rhsm_org \
     microdnf install -y curl && \
     microdnf clean all
 
-LABEL name="infra-controller-pxe"
+LABEL name="infra-controller-pxe" \
+      com.redhat.component-group="infra-controller"
 
 COPY --from=rhel-builder /carbide-pxe /opt/nico/nico
 COPY --from=rhel-builder /workspace/pxe/templates/ /opt/nico/pxe/templates/
