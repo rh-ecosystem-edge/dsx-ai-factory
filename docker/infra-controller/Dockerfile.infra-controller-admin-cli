@@ -21,7 +21,8 @@ LABEL name="infra-controller-admin-cli" \
       description="Standalone admin CLI for administering the Infra Controller Core gRPC API over mTLS from a workstation or bastion" \
       io.k8s.display-name="Infra Controller admin CLI" \
       io.k8s.description="Standalone Infra Controller Core admin CLI" \
-      com.redhat.component="infra-controller-admin-cli"
+      com.redhat.component="infra-controller-admin-cli" \
+      com.redhat.component-group="infra-controller"
 
 COPY --from=core /opt/carbide/nico-admin-cli /usr/local/bin/nico-admin-cli
 

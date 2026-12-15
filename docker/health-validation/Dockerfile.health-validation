@@ -24,7 +24,8 @@ LABEL name="health-validation" \
       description="Evaluates GPU, NVLink, CPU, NUMA, and RDMA health on AI Factory nodes" \
       io.k8s.display-name="Health Validation" \
       io.k8s.description="NVIDIA DSX AI Factory Health Validation toolkit" \
-      com.redhat.component="health-validation"
+      com.redhat.component="health-validation" \
+      com.redhat.component-group="health-validation"
 
 COPY --from=builder /health-validation /health-validation
 

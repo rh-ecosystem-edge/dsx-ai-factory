@@ -21,6 +21,8 @@ RUN --mount=type=cache,target=/root/go/pkg/mod   \
 
 FROM registry.access.redhat.com/ubi10/ubi-micro:latest
 
+LABEL com.redhat.component-group="infra-controller"
+
 COPY --from=builder /app/nicocli /usr/local/bin/nicocli
 
 ENTRYPOINT ["nicocli"]
