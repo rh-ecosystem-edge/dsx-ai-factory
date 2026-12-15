@@ -12,7 +12,7 @@ USER root
 ENV GOBIN=/usr/local/bin
 
 # Install the OTel Collector Builder at the same version as our components.
-RUN go install go.opentelemetry.io/collector/cmd/builder@v0.156.0
+RUN go install go.opentelemetry.io/collector/cmd/builder@v0.166.0
 ENV CGO_ENABLED=0
 ENV GOOS=linux
 
