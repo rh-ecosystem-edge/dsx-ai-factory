@@ -8,9 +8,11 @@ metadata:
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: "true"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
-    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && target_branch
-      == "main" && ( "docker/infra-controller/***".pathChanged() || ".tekton/infra-controller-rest-site-manager-pull-request.yaml".pathChanged()
-      || "docker/infra-controller/Dockerfile.infra-controller-rest-site-manager".pathChanged()
+    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && (target_branch == "main" || target_branch == "nico-next") && (
+      "components/infra-controller/***".pathChanged() ||
+      "components/infra-controller/rest-api/***".pathChanged() ||
+      ".tekton/infra-controller-rest-site-manager-pull-request.yaml".pathChanged() ||
+      "docker/infra-controller/Dockerfile.infra-controller-rest-site-manager".pathChanged()
       )
   labels:
     appstudio.openshift.io/application: dsx-ai-factory
@@ -31,7 +33,7 @@ spec:
   - name: dockerfile
     value: docker/infra-controller/Dockerfile.infra-controller-rest-site-manager
   - name: path-context
-    value: docker/infra-controller
+    value: components/infra-controller/rest-api
   pipelineSpec:
     description: |
       This pipeline is ideal for building container images from a Containerfile while maintaining trust after pipeline customization.
@@ -166,6 +168,8 @@ spec:
         value: $(params.output-image).git
       - name: ociArtifactExpiresAfter
         value: $(params.image-expires-after)
+      - name: enableSymlinkCheck
+        value: "false"
       runAfter:
       - init
       taskRef:
