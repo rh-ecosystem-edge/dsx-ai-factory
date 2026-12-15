@@ -55,6 +55,15 @@ jobs:
           - name: health-validation
             dockerfile: docker/health-validation/Dockerfile.health-validation
             context: components/health-validation/
+          - name: fia
+            dockerfile: docker/fia/Dockerfile
+            context: components/fia/
+          - name: fia-citests
+            dockerfile: docker/fia/Dockerfile.citests
+            context: components/fia/
+          - name: fia-otelcol
+            dockerfile: docker/fia/otelcol/Dockerfile
+            context: components/fia/
     steps:
       - name: Checkout
         uses: actions/checkout@v7

@@ -413,7 +413,7 @@ jobs:
           helm repo add nats https://nats-io.github.io/k8s/helm/charts/ --force-update
           helm repo update >/dev/null
           mkdir -p /tmp/charts
-          for chart in charts/cloud-infra charts/site-infra charts/prereqs; do
+          for chart in charts/cloud-infra charts/site-infra charts/prereqs charts/fia; do
             [ -f "$chart/Chart.yaml" ] || continue
             helm dependency build "$chart" 2>/dev/null || true
             pkg=$(helm package "$chart" --destination /tmp/charts/ | awk '{print $NF}')
