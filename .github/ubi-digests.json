@@ -1,5 +1,5 @@
 {
   "ubi10/ubi-micro": "sha256:ac15ee06158c6e68d17dafba8725ffd865d06fa7f809e3ff62d87342d16709c5",
-  "ubi10/ubi-minimal": "sha256:029db6a61c7389158b92b24fd06664a8e3915bdf347bfcaf5603da12aad503e0",
-  "ubi10/ubi": "sha256:ded6adfa7b51d83bb97f5584dca763f72f4a9c3aa2fb3a210f17c3195159ad07"
+  "ubi10/ubi-minimal": "sha256:5d4c239582d5bb9e080ccc7f766330852edd66c3dc43dcb0f7c1d4ab39055b51",
+  "ubi10/ubi": "sha256:dd6d48c8ee2c9f29f76f8b00edbd936a8993980a0804140a9cb5a1a90533b992"
 }
