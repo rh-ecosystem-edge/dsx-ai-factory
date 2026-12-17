@@ -1,12 +1,29 @@
 """HTTP and Kubernetes helpers for the NICo bootstrap Jobs."""
 
 from base64 import b64decode
-from contextlib import closing
+from contextlib import closing, contextmanager
 import subprocess
 
 from kubernetes import client
 from kubernetes.stream import stream
 import requests
+
+
+GREEN_CHECK = "\033[32m✓\033[0m"
+RED_CROSS = "\033[31m✗\033[0m"
+
+
+@contextmanager
+def progress(message):
+    """Log a step inline and mark success or failure when its block finishes."""
+    print(f"{message}...", end="", flush=True)
+    try:
+        yield
+    except BaseException:
+        print(f" {RED_CROSS}", flush=True)
+        raise
+    else:
+        print(f" {GREEN_CHECK}", flush=True)
 
 
 def curl(
@@ -73,9 +90,11 @@ def oc_create_ns(api, name):
 
 def route_url(objects, namespace, name):
     """Read the assigned HTTPS host from an OpenShift Route."""
-    print(f"Reading Route {namespace}/{name}")
-    route = objects.get_namespaced_custom_object("route.openshift.io", "v1", namespace, "routes", name)
-    return "https://" + route["spec"]["host"]
+    with progress(f"Reading Route {namespace}/{name}"):
+        route = objects.get_namespaced_custom_object(
+            "route.openshift.io", "v1", namespace, "routes", name,
+        )
+        return "https://" + route["spec"]["host"]
 
 
 def secret_value(secret, key):

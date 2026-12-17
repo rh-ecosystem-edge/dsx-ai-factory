@@ -16,7 +16,7 @@ import yaml
 
 from bootstrap_utils import (
     curl, oc_create_ns, oc_create_secrets, oc_exec, oc_get_pods, oc_get_secrets,
-    route_url, secret_value, validate_schema,
+    progress, route_url, secret_value, validate_schema,
 )
 
 
@@ -36,14 +36,12 @@ def wait_for_keycloak(message, lookup):
             result = None
         if result:
             return result
-        print(f"{message} ({attempt}/30)")
         if attempt < 30:
             sleep(5)
     raise RuntimeError(message)
 
 
 def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
-    print("Resolving cloud bootstrap settings")
     keycloak = settings.get("keycloak") or {}
     admin = keycloak.get("admin") or {}
     service = keycloak.get("service") or {}
@@ -70,18 +68,17 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
     # oc patch route keycloak -n rhbk-operator \
     # 	--type merge -p "$$(jq -n --arg ca "$$CA" '{"spec":{"tls":{"destinationCACertificate":$$ca}}}')"
     if not keycloak.get("baseURL"):
-        print(
+        with progress(
             f"Patching Route {effective_keycloak_route['namespace']}/{effective_keycloak_route['name']} "
             "using cert-manager/nico-root-ca-secret key tls.crt"
-        )
-        route_ca = oc_get_secrets(k8s_core, "cert-manager", "nico-root-ca-secret")
-        certificate = secret_value(route_ca, "tls.crt")
-        routes.patch_namespaced_custom_object(
-            "route.openshift.io", "v1", effective_keycloak_route["namespace"], "routes",
-            effective_keycloak_route["name"],
-            {"spec": {"tls": {"destinationCACertificate": certificate}}},
-        )
-        print("Keycloak route patched")
+        ):
+            route_ca = oc_get_secrets(k8s_core, "cert-manager", "nico-root-ca-secret")
+            certificate = secret_value(route_ca, "tls.crt")
+            routes.patch_namespaced_custom_object(
+                "route.openshift.io", "v1", effective_keycloak_route["namespace"], "routes",
+                effective_keycloak_route["name"],
+                {"spec": {"tls": {"destinationCACertificate": certificate}}},
+            )
 
     # bootstrap-org:
     # @echo "=== Bootstrapping NICo organization ===" && \
@@ -96,13 +93,13 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
         "passwordKey": "password",
     }
     credentials.update(admin.get("secretRef") or {})
-    print(
+    with progress(
         f"Reading admin Secret {credentials['namespace']}/{credentials['name']} "
         f"with keys {credentials['usernameKey']} and {credentials['passwordKey']}"
-    )
-    secret = oc_get_secrets(k8s_core, credentials["namespace"], credentials["name"])
-    username = secret_value(secret, credentials["usernameKey"])
-    password = secret_value(secret, credentials["passwordKey"])
+    ):
+        secret = oc_get_secrets(k8s_core, credentials["namespace"], credentials["name"])
+        username = secret_value(secret, credentials["usernameKey"])
+        password = secret_value(secret, credentials["passwordKey"])
 
     # 	_ADMIN_TOKEN="" && \
     # 	for attempt in $$(seq 1 30); do \
@@ -125,11 +122,11 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
         )
         return response.json().get("access_token")
 
-    print(
+    with progress(
         f"Requesting Keycloak admin token from {keycloak_url}, "
         f"realm {admin_realm}, client {admin.get('clientId', 'admin-cli')}"
-    )
-    admin_token = wait_for_keycloak("Waiting for Keycloak admin token", get_admin_token)
+    ):
+        admin_token = wait_for_keycloak("Waiting for Keycloak admin token", get_admin_token)
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
     clients_url = f"{keycloak_url}/admin/realms/{realm}/clients"
 
@@ -153,8 +150,8 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
             None,
         )
 
-    print(f"Looking up Keycloak client {client_id} at {clients_url}")
-    client_uuid = wait_for_keycloak("Waiting for Keycloak service client", get_client_id)
+    with progress(f"Looking up Keycloak client {client_id} at {clients_url}"):
+        client_uuid = wait_for_keycloak("Waiting for Keycloak service client", get_client_id)
 
     # _CLIENT_SECRET=$$(curl -sk -H "Authorization: Bearer $$_ADMIN_TOKEN" \
     # 	"$(KC_URL)/admin/realms/nico/clients/$$_CLIENT_UUID" | jq -r .secret) && \
@@ -164,26 +161,26 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
     # 	--data-urlencode "client_secret=$$_CLIENT_SECRET" \
     # 	| jq -r .access_token) && \
     # { [ -n "$$TOKEN" ] && [ "$$TOKEN" != null ] || { echo "ERROR: failed to acquire token"; exit 1; }; } && \
-    print(f"Reading credentials for Keycloak client {client_id}, ID {client_uuid}")
-    client_details = curl(
-        "GET", f"{clients_url}/{quote(client_uuid, safe='')}",
-        headers=admin_headers, verify=tls_verify,
-    ).json()
-    client_secret = client_details.get("secret")
-    if not client_secret:
-        raise RuntimeError("Keycloak service client credential is unavailable")
+    with progress(f"Reading credentials for Keycloak client {client_id}, ID {client_uuid}"):
+        client_details = curl(
+            "GET", f"{clients_url}/{quote(client_uuid, safe='')}",
+            headers=admin_headers, verify=tls_verify,
+        ).json()
+        client_secret = client_details.get("secret")
+        if not client_secret:
+            raise RuntimeError("Keycloak service client credential is unavailable")
 
-    print(f"Requesting service token from {keycloak_url}, realm {realm}, client {client_id}")
-    token = curl(
-        "POST", f"{keycloak_url}/realms/{realm}{token_path}",
-        data={
-            "grant_type": "client_credentials", "client_id": client_id,
-            "client_secret": client_secret,
-        },
-        verify=tls_verify,
-    ).json().get("access_token")
-    if not token:
-        raise RuntimeError("Failed to acquire NICo service token")
+    with progress(f"Requesting service token from {keycloak_url}, realm {realm}, client {client_id}"):
+        token = curl(
+            "POST", f"{keycloak_url}/realms/{realm}{token_path}",
+            data={
+                "grant_type": "client_credentials", "client_id": client_id,
+                "client_secret": client_secret,
+            },
+            verify=tls_verify,
+        ).json().get("access_token")
+        if not token:
+            raise RuntimeError("Failed to acquire NICo service token")
 
     # curl -sk -H "Authorization: Bearer $$TOKEN" \
     # 	"$(API_URL)/v2/org/ncx/nico/infrastructure-provider/current" | jq . && \
@@ -194,12 +191,11 @@ def bootstrap_cloud(k8s_core, routes, settings, tls_verify):
     organization = quote(rest.get("org", "ncx"), safe="")
     for resource in ("infrastructure-provider", "tenant"):
         url = f"{api_url}/v2/org/{organization}/nico/{resource}/current"
-        print(f"Calling NICo {resource} endpoint at {url}")
-        curl(
-            "GET", url,
-            headers=headers, verify=tls_verify,
-        ).json()
-    print("Organization bootstrapped")
+        with progress(f"Calling NICo {resource} endpoint at {url}"):
+            curl(
+                "GET", url,
+                headers=headers, verify=tls_verify,
+            ).json()
 
 
 def validate_settings(config):
@@ -235,36 +231,33 @@ def main():
     )
     args = parser.parse_args()
 
-    print(f"Reading bootstrap configuration from {args.config}")
-    try:
-        with args.config.open(encoding="utf-8") as config_file:
-            config = yaml.safe_load(config_file)
-    except OSError as error:
-        parser.error(str(error))
-    except yaml.YAMLError:
-        parser.error(f"{args.config}: invalid YAML")
+    with progress(f"Reading bootstrap configuration from {args.config}"):
+        try:
+            with args.config.open(encoding="utf-8") as config_file:
+                config = yaml.safe_load(config_file)
+        except OSError as error:
+            parser.error(str(error))
+        except yaml.YAMLError:
+            parser.error(f"{args.config}: invalid YAML")
 
-    print("Validating cloud bootstrap configuration against schema version 1")
-    try:
-        validate_settings(config)
-    except ValueError as error:
-        parser.error(f"{args.config}: {error}")
+    with progress("Validating cloud bootstrap configuration against schema version 1"):
+        try:
+            validate_settings(config)
+        except ValueError as error:
+            parser.error(f"{args.config}: {error}")
 
-    print("Loading Kubernetes in-cluster configuration")
-    try:
-        kube_config.load_incluster_config()
-    except kube_config.ConfigException:
-        print("Loading local Kubernetes configuration")
-        kube_config.load_kube_config()
+    with progress("Loading Kubernetes configuration"):
+        try:
+            kube_config.load_incluster_config()
+        except kube_config.ConfigException:
+            kube_config.load_kube_config()
 
     with client.ApiClient() as api_client, NamedTemporaryFile() as ca_bundle:
         k8s_core = client.CoreV1Api(api_client)
         routes = client.CustomObjectsApi(api_client)
 
-        print("Resolving TLS verification settings")
         tls_verify = get_tls_verification(config, ca_bundle, k8s_core)
 
-        print("Starting cloud bootstrap")
         bootstrap_cloud(k8s_core, routes, config, tls_verify)
     return 0
 
@@ -274,11 +267,11 @@ def get_tls_verification(config, ca_bundle, k8s_core):
     if ca_ref.get("key"):
         namespace = ca_ref.get("namespace", "cert-manager")
         name = ca_ref.get("name", "nico-root-ca-secret")
-        print(f"Reading TLS CA Secret {namespace}/{name}, key {ca_ref['key']}")
-        ca = oc_get_secrets(k8s_core, namespace, name)
-        ca_bundle.write(secret_value(ca, ca_ref["key"]).encode())
-        ca_bundle.flush()
-        tls_verify = ca_bundle.name
+        with progress(f"Reading TLS CA Secret {namespace}/{name}, key {ca_ref['key']}"):
+            ca = oc_get_secrets(k8s_core, namespace, name)
+            ca_bundle.write(secret_value(ca, ca_ref["key"]).encode())
+            ca_bundle.flush()
+            tls_verify = ca_bundle.name
     return tls_verify
 
 

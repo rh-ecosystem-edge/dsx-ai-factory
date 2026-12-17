@@ -9,7 +9,7 @@ COPY scripts/bootstrap/requirements.txt ./
 RUN python3 -m venv /opt/nico/venv \
     && /opt/nico/venv/bin/python -m pip install --no-cache-dir -r requirements.txt
 
-COPY scripts/bootstrap/bootstrap_utils.py scripts/bootstrap/cloud-bootstrap.py scripts/bootstrap/site-bootstrap.py ./
+COPY scripts/bootstrap/bootstrap_utils.py scripts/bootstrap/cloud-bootstrap.py scripts/bootstrap/site-bootstrap.py scripts/bootstrap/generate-site-values.py ./
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1

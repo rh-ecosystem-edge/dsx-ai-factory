@@ -73,4 +73,6 @@ oc -n nico-rest patch job nico-bootstrap-cloud \
 
 oc -n nico-rest wait --for=condition=complete \
   job/nico-bootstrap-cloud --timeout=600s
+
+oc -n nico-rest logs job/nico-bootstrap-cloud
 ```

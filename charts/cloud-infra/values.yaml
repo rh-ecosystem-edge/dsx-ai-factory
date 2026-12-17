@@ -225,7 +225,7 @@ temporal:
 # Resume the bootstrap Job after the NICo REST API rollout.
 bootstrap:
   enabled: true
-  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:2a0b0d31f461bb0f2640ceb0f68b1b6cae10c9baaff7d61d09efd0a335267772
+  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:afecd387ec88b63c4f6179f5bd464e4d7923e6c8bfe85d70321ba007510037f1
   config: {}
   # Optional test override supplied with --set-file bootstrap.cloudScript=...
   cloudScript: ""

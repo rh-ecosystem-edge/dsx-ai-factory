@@ -3,7 +3,7 @@
 #
 # NICo NTP service — chrony on UBI 10.
 # Reads NTP_SERVERS (comma-separated) and NTP_DIRECTIVES env vars and
-# generates /etc/chrony.conf at container start.
+# generates /tmp/chrony.conf at container start.
 # Build context: docker/infra-controller/ (this directory)
 #
 # Registration credentials are read from /activation-key/org and

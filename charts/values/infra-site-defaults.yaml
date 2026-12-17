@@ -1,7 +1,3 @@
-# Bootstrap test overlay. Set the site's real pools and peers before enabling MetalLB.
-metallb:
-  enabled: false
-
 # Uncomment the bootstrap settings you need. Custom Secret references need
 # matching access for the Job service account.
 bootstrap:
