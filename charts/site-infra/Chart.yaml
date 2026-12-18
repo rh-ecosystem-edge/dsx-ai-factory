@@ -10,6 +10,8 @@ description: >-
 type: application
 version: 0.3.0
 appVersion: "2.0.0-pr"
+annotations:
+  com.redhat.component-group: "infra-controller"
 
 dependencies:
   - name: vault
