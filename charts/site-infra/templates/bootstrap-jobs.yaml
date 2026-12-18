@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+{{- if .Values.bootstrap.enabled }}
+{{- $root := . }}
+{{- $phases := list
+  (dict "name" "nico-configure-vault" "phase" "configure-vault" "deadline" 600 "config" true)
+  (dict "name" "nico-ensure-console-key" "phase" "ensure-console-key" "deadline" 180 "config" false)
+  (dict "name" "nico-register-site" "phase" "register-site" "deadline" 300 "config" true)
+  (dict "name" "nico-verify-site-agent" "phase" "verify-agent" "deadline" 300 "config" true)
+}}
+{{- range $phase := $phases }}
+{{- $existing := lookup "batch/v1" "Job" $root.Release.Namespace $phase.name }}
+{{- $suspend := true }}
+{{- if $existing }}
+{{- $suspend = $existing.spec.suspend | default false }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $phase.name }}
+  namespace: {{ $root.Release.Namespace }}
+spec:
+  suspend: {{ $suspend }}
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ $phase.deadline }}
+  template:
+    spec:
+      serviceAccountName: {{ $phase.name }}
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: {{ required "bootstrap.image is required" $root.Values.bootstrap.image | quote }}
+          {{- if $root.Values.bootstrap.siteScript }}
+          args: [/etc/nico/bootstrap/site-bootstrap.py, {{ $phase.phase | quote }}]
+          env:
+            - name: PYTHONPATH
+              value: /opt/nico/bootstrap
+          {{- else }}
+          args: [site-bootstrap.py, {{ $phase.phase | quote }}]
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          {{- if or $phase.config $root.Values.bootstrap.siteScript }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nico/bootstrap
+              readOnly: true
+          {{- end }}
+      {{- if or $phase.config $root.Values.bootstrap.siteScript }}
+      volumes:
+        - name: config
+          configMap:
+            name: nico-site-bootstrap
+      {{- end }}
+{{- end }}
+{{- end }}

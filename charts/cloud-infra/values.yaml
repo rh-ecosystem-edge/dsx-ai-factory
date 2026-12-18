@@ -221,3 +221,12 @@ temporal:
   shims:
     dockerize: false
     elasticsearchTool: false
+
+# Resume the bootstrap Job after the NICo REST API rollout.
+bootstrap:
+  enabled: true
+  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:afecd387ec88b63c4f6179f5bd464e4d7923e6c8bfe85d70321ba007510037f1
+  config: {}
+  # Optional test override supplied with --set-file bootstrap.cloudScript=...
+  cloudScript: ""
+  cloudUtils: ""

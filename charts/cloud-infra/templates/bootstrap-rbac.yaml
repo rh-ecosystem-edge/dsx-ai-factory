@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+{{- if .Values.bootstrap.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups:
+  - route.openshift.io
+  resources:
+  - routes
+  resourceNames:
+  - nico-rest-api
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: {{ .Release.Namespace }}
+subjects:
+- kind: ServiceAccount
+  name: nico-bootstrap-cloud
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: nico-bootstrap-cloud
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: {{ .Values.keycloakInstance.namespace }}
+rules:
+- apiGroups:
+  - route.openshift.io
+  resources:
+  - routes
+  resourceNames:
+  - keycloak
+  verbs:
+  - get
+  - patch
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  resourceNames:
+  - keycloak-admin-secret
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: {{ .Values.keycloakInstance.namespace }}
+subjects:
+- kind: ServiceAccount
+  name: nico-bootstrap-cloud
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: nico-bootstrap-cloud
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: cert-manager
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  resourceNames:
+  - nico-root-ca-secret
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nico-bootstrap-cloud
+  namespace: cert-manager
+subjects:
+- kind: ServiceAccount
+  name: nico-bootstrap-cloud
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: nico-bootstrap-cloud
+{{- end }}
