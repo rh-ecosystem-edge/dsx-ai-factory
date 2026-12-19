@@ -5,6 +5,8 @@ description: Red Hat deployment chart for NVIDIA Fleet Intelligence Agent
 type: application
 version: 0.1.0
 appVersion: "1.7.0-rc.2"
+annotations:
+  com.redhat.component-group: "fia"
 dependencies:
   - name: fleet-intelligence-agent
     version: "0.0.1"
