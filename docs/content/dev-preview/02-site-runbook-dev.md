@@ -1,8 +1,10 @@
 ---
 title: "Site runbook"
-weight: 2
+weight: 3
 description: "Install and register a NICo site on OpenShift."
 ---
+
+Complete the [Infrastructure runbook](../infra-runbook-dev/) on the site cluster before starting. On a cluster shared with NICo Cloud, it is already complete after the cloud installation.
 
 1. Generate this site's Helm values from a local input file.
 2. Install Vault, NATS, PostgreSQL, and the suspended bootstrap Jobs.

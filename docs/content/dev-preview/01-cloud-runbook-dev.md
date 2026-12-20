@@ -1,29 +1,18 @@
 ---
 title: "Cloud runbook"
-weight: 1
+weight: 2
 description: "Install and bootstrap NICo Cloud on OpenShift."
 ---
 
-## Management cluster prerequisites
+Complete the [Infrastructure runbook](../infra-runbook-dev/) on the cloud cluster before starting.
 
-Install the cert-manager, Crunchy PostgreSQL, Red Hat build of Keycloak, External Secrets, MetalLB, and NMState operators and set up the shared certificate issuer.
+1. Provision the PostgreSQL cluster, Keycloak instance and realm, Temporal, and cloud Routes.
+2. Deploy NICo REST and run its database migration Job.
+3. Bootstrap the cloud organization and initialize its infrastructure provider and tenant.
 
-```bash
-oc whoami
+## Provision cloud dependencies
 
-HELM_NO_PLUGINS=1 helm upgrade --install dsx-ai-factory-prereqs \
-  ./charts/prereqs \
-  --namespace dsx-ai-factory \
-  --create-namespace \
-  --wait --timeout 15m
-
-oc wait --for=condition=Ready \
-  clusterissuer/nico-rest-ca-issuer --timeout=120s
-```
-
-## Cloud infrastructure
-
-Install PostgreSQL, Keycloak, Temporal, the cloud Routes, and the suspended cloud bootstrap Job.
+Install the PostgreSQL cluster, the Keycloak instance and realm, Temporal, the cloud Routes, and the suspended cloud bootstrap Job.
 
 ```bash
 # Generate the shared Keycloak client credential for both cloud releases.
@@ -42,7 +31,7 @@ oc -n rhbk-operator wait --for=condition=Done \
   keycloakrealmimport/nico-realm --timeout=5m
 ```
 
-## NICo REST application
+## Deploy NICo REST
 
 Install the REST API, workflow workers, site manager, certificate manager, and database migration Job. Reuse the credential file from the cloud infrastructure step.
 
@@ -63,7 +52,7 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-rest \
   --set-string global.image.tag=latest
 ```
 
-## Cloud organization bootstrap
+## Bootstrap cloud organization
 
 Resume the bootstrap Job after the REST API rollout. The Job patches the Keycloak Route CA and initializes the NICo infrastructure provider and tenant.
 
