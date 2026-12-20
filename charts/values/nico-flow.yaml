@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# =============================================================================
+# Values override for the upstream nico-flow chart
+# (components/infra-controller/helm/nico-flow)
+#
+# nico-flow is a STANDALONE (type: application) chart, not a dependency of the
+# "nico" umbrella chart — its values live at the TOP LEVEL, NOT nested under a
+# `nico-flow:` key (same pattern as nico-rest-site-agent.yaml). Deployed into
+# the nico-system namespace alongside nico-core (not its own "flow" namespace,
+# unlike upstream's helm-prereqs/setup.sh) so it can reuse nico-core's Crunchy
+# PGO database Secret directly and reach nico-api by bare Service name.
+# =============================================================================
+
+createNamespace: false
+flowEnv: production
+
+images:
+  flow:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-flow
+    tag: 2fdd89168-rh.1
+
+database:
+  host: nico-site-pg-primary
+  port: 5432
+  certPath: ""
+  # Crunchy pguser secret exposes 'user'; the chart reads the key name from
+  # database.flow.usernameKey (note the .flow. level), chart default 'username'.
+  flow:
+    name: flow
+    usernameKey: user
+    credentialsSecret: nico-site-pg-pguser-nico
+
+# Bare Service name: resolves only because Flow runs in the same nico-system
+# namespace as nico-api.
+nicoCoreApi:
+  url: nico-api:1079
+
+temporal:
+  host: temporal-frontend.nico-rest
+  port: 7233
+  namespace: flow
+  enableTls: true
+  serverName: interservice.server.temporal.local
+  certPath: /var/run/secrets/temporal-client-certs
+
+temporalCert:
+  enabled: true
+  issuerRef:
+    kind: ClusterIssuer
+    name: nico-rest-ca-issuer
+    group: cert-manager.io
+
+certificate:
+  apiIdentity:
+    namespace: nico-system
+    serviceName: nico-flow
+
+# ghcr.io/rh-ecosystem-edge/dsx-ai-factory images are public; no pull secret
+# needed (matches nico-core.yaml's other services).
+imagePullSecret:
+  create: false
