@@ -223,7 +223,7 @@ RUN --mount=type=secret,id=rhsm_org \
 # ===========================================================================
 # Stage 6: ipxe.efi (NICo-patched iPXE — C source compilation)
 # ===========================================================================
-FROM ubuntu:24.04 AS ipxe-builder
+FROM ubuntu:26.04 AS ipxe-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential gcc binutils liblzma-dev isolinux mtools xorriso \
