@@ -465,12 +465,31 @@ deploy-site: ensure-ssh-host-key ## Deploy NICo Core (use SITE= to select per-si
 	@oc get route nico-api-grpc -n nico-system >/dev/null 2>&1 || \
 		oc create route passthrough nico-api-grpc --service=nico-api --port=grpc -n nico-system
 
+# Flow deploys into its own `flow` namespace (not nico-system), matching
+# upstream's documented model. The namespace is pre-created and labeled
+# nico.nvidia.com/managed=true (required for ESO to sync nico-roots in) with
+# the nico-flow release's Helm ownership metadata pre-seeded, since Helm 3
+# refuses to adopt an existing namespace without it. The DB credentials
+# secret is a translated copy of nico-site-pg-pguser-nico (Crunchy PGO emits
+# key `user`; the chart reads `username`), created only if absent.
 deploy-flow: ## Deploy NICo Flow (run after deploy-site; nico-api and Temporal must already be up)
-	helm upgrade --install -n nico-system nico-flow \
+	@oc create namespace flow 2>/dev/null || true
+	oc label namespace flow nico.nvidia.com/managed=true app.kubernetes.io/managed-by=Helm --overwrite
+	oc annotate namespace flow meta.helm.sh/release-name=nico-flow meta.helm.sh/release-namespace=flow --overwrite
+	@if ! oc get secret flow-db-credentials -n flow >/dev/null 2>&1; then \
+		echo "Creating flow-db-credentials (wrapper of nico-site-pg-pguser-nico)..." && \
+		oc get secret nico-site-pg-pguser-nico -n nico-system -o json | \
+			jq 'del(.metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.managedFields, .metadata.ownerReferences) | .metadata.namespace = "flow" | .metadata.name = "flow-db-credentials" | .data.username = .data.user' | \
+			oc apply -f -; \
+	else \
+		echo "flow-db-credentials already present — skipping"; \
+	fi
+	helm upgrade --install -n flow nico-flow \
 		$(NICO_FLOW_CHART) --wait --timeout 10m \
 		-f $(NICO_FLOW_VALUES) \
 		--set images.flow.repository="$(IMAGE_REGISTRY)/infra-controller-flow" \
 		$(if $(IMAGE_TAG),--set images.flow.tag="$(IMAGE_TAG)")
+	oc rollout status deployment/flow -n flow --timeout=120s
 
 deploy-all-site: deploy-site-infra vault-init deploy-site ## Deploy all site components in sequence
 
