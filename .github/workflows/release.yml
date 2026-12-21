@@ -343,15 +343,23 @@ jobs:
           mkdir -p /tmp/component-charts
           push_chart() {
             local path="$1"
+            local group="${2:-}"
             helm dependency build "$path" 2>/dev/null || true
+            if [ -n "$group" ]; then
+              if grep -q '^annotations:' "$path/Chart.yaml"; then
+                sed -i "/^annotations:/a\\  com.redhat.component-group: \"$group\"" "$path/Chart.yaml"
+              else
+                printf '\nannotations:\n  com.redhat.component-group: "%s"\n' "$group" >> "$path/Chart.yaml"
+              fi
+            fi
             local pkg
             pkg=$(helm package "$path" --destination /tmp/component-charts/ | awk '{print $NF}')
             helm push "$pkg" "$CHART_REGISTRY"
           }
-          push_chart components/infra-controller/helm
-          push_chart components/infra-controller/helm/rest/nico-rest
-          push_chart components/nv-rms/helm
-          push_chart components/topograph/charts/topograph
+          push_chart components/infra-controller/helm infra-controller
+          push_chart components/infra-controller/helm/rest/nico-rest infra-controller
+          push_chart components/nv-rms/helm rms
+          push_chart components/topograph/charts/topograph topograph
 
   # ---------------------------------------------------------------------------
   # Publish our Helm charts (cloud-infra, site-infra, prereqs)
