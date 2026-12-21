@@ -14,5 +14,3 @@ nodes from this cluster.
 on the bare-metal AI Factory compute nodes.
 
 ## Deployment sequence
-
-

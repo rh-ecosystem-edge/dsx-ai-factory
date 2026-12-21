@@ -1,0 +1,52 @@
+# Dockerfile for running CI tests in a container.
+#
+#
+# Default: run lint, tests, then vulnerability check (all must pass).
+#   docker run --rm fleet-intelligence-agent:test
+#
+# Copy coverage out:
+#   docker run --rm -v "$(pwd)/coverage:/src/coverage" fleet-intelligence-agent:test
+#
+# Run only one check:
+#   docker run --rm fleet-intelligence-agent:test sh -c "cd third_party/fleet-intelligence-sdk && go test ./..."
+#   docker run --rm fleet-intelligence-agent:test make test
+#   docker run --rm fleet-intelligence-agent:test make lint
+#   docker run --rm fleet-intelligence-agent:test make vuln
+#
+# Run specific package tests:
+#   docker run --rm fleet-intelligence-agent:test go test -v ./internal/...
+#
+# Build context: components/fia/
+FROM registry.access.redhat.com/ubi10/go-toolset:latest
+
+USER root
+ENV GOBIN=/usr/local/bin
+
+RUN set -eux; \
+  case "$(uname -m)" in \
+    x86_64) cuda_arch=x86_64 ;; \
+    aarch64) cuda_arch=sbsa ;; \
+    *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+  esac; \
+  curl -fsSL "https://developer.download.nvidia.com/compute/cuda/repos/rhel10/${cuda_arch}/cuda-rhel10.repo" \
+    -o /etc/yum.repos.d/cuda-rhel10.repo; \
+  dnf install -y ca-certificates curl git openssh-clients gcc glibc-devel make \
+    datacenter-gpu-manager-4-core; \
+  dnf clean all
+
+# Install the CI tools on PATH.
+RUN curl -fsSL https://golangci-lint.run/install.sh -o /tmp/install-golangci-lint.sh && \
+    sh /tmp/install-golangci-lint.sh -b "$GOBIN" v2.15.0 && \
+    rm /tmp/install-golangci-lint.sh
+RUN go install golang.org/x/vuln/cmd/govulncheck@latest
+
+WORKDIR /src
+
+ENV CGO_ENABLED=1
+ENV GOFLAGS=-trimpath
+
+COPY . .
+
+# Default: run lint, tests, then vulnerability check (exit on first failure).
+# Mirrors CI: lint job (golangci-lint + third_party license check + govulncheck) and unit_test job (make test).
+CMD ["sh", "-c", "make lint && make test && make vuln"]

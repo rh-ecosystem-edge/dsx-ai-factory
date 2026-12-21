@@ -89,7 +89,8 @@ LABEL name="rms-api" \
       description="RMS API server (gRPC) plus the nvfwupd CLI for operator diagnostics" \
       io.k8s.display-name="RMS API" \
       io.k8s.description="NVIDIA Rack Management Service API server" \
-      com.redhat.component="rms-api"
+      com.redhat.component="rms-api" \
+      com.redhat.component-group="rms"
 
 COPY --from=builder /app/bin/rackmanagementservice /usr/local/bin/rackmanagementservice
 COPY --from=builder /app/bin/nvfwupd /usr/local/bin/nvfwupd

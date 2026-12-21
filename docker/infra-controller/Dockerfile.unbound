@@ -34,7 +34,8 @@ LABEL name="infra-controller-unbound" \
       description="Recursive DNS resolver serving the upstream .forge zone and forwarding nico.local to nico-dns" \
       io.k8s.display-name="Infra Controller unbound" \
       io.k8s.description="Infra Controller .forge compatibility DNS resolver" \
-      com.redhat.component="infra-controller-unbound"
+      com.redhat.component="infra-controller-unbound" \
+      com.redhat.component-group="infra-controller"
 
 COPY unbound.conf /etc/unbound/unbound.conf
 

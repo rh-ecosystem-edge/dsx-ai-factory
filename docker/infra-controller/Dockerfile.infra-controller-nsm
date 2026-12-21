@@ -59,6 +59,8 @@ RUN --mount=type=secret,id=rhsm_org \
 # Runtime stage
 FROM registry.access.redhat.com/ubi10/ubi-minimal:latest
 
+LABEL com.redhat.component-group="infra-controller"
+
 RUN --mount=type=secret,id=rhsm_org \
     --mount=type=secret,id=rhsm_activationkey \
     rm -f /etc/rhsm-host && \

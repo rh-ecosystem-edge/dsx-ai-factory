@@ -39,7 +39,8 @@ LABEL name="infra-controller-ntp" \
       summary="NICo NTP service — chrony on UBI 10" \
       description="Configures chronyd from NTP_SERVERS and NTP_DIRECTIVES environment variables." \
       io.k8s.display-name="Infra Controller NTP" \
-      com.redhat.component="infra-controller-ntp"
+      com.redhat.component="infra-controller-ntp" \
+      com.redhat.component-group="infra-controller"
 
 EXPOSE 123/udp
 
