@@ -1,6 +1,6 @@
 ---
 title: "Operations"
-weight: 4
+weight: 5
 description: "Adding nodes, maintenance, monitoring, and upgrades"
 ---
 

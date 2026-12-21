@@ -1,6 +1,6 @@
 ---
 title: "Troubleshooting"
-weight: 5
+weight: 6
 description: "Stuck states, network issues, certificate and workflow failures"
 ---
 

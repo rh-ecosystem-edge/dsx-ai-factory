@@ -1,21 +1,30 @@
 ---
-title: "Site runbook"
-weight: 3
-description: "Install and register a NICo site on OpenShift."
+title: "Deploying site infrastructure"
+weight: 11
 ---
 
-Complete the [Infrastructure runbook](../infra-runbook-dev/) on the site cluster before starting. On a cluster shared with NICo Cloud, it is already complete after the cloud installation.
+This is the **site tier**: the controller that runs next to the hardware.
+Where the cloud tier is the shared central API, the site tier is what
+actually talks to the machines in one datacenter. Everything on this page
+runs in the `nico-system` namespace and lays down what NICo Core needs
+before it can start: this site's network definition, Vault as the
+site's secrets store and certificate authority, NATS, and the site's
+PostgreSQL cluster.
 
-1. Generate this site's Helm values from a local input file.
-2. Install Vault, NATS, PostgreSQL, and the suspended bootstrap Jobs.
-3. Initialize and unseal Vault, then create the bootstrap credential Secret.
-4. Run the Vault configuration Job and wait for the certificate issuer to become ready.
-5. Run the SSH console Job to create or reuse the host key.
-6. Install NICo Core with a scoped Vault token and create its gRPC Route.
-7. Run the site registration Job to create or reuse the registration Secret.
-8. Install the NICo site agent and verify that its Temporal worker starts.
+> **Vault starts sealed, and this is expected.** Once installed, the Vault
+> pod is `Running` but sealed — the infrastructure is in place, but the
+> init and unseal ceremony hasn't happened yet. Don't deploy NICo Core
+> until Vault is initialized and unsealed: Core requests certificates from
+> Vault at startup and will crash-loop if Vault is absent or sealed.
 
 ## Site values
+
+Before installing anything, describe this site as data: its networks,
+IP/VNI pools, and MetalLB/BGP peering, in a single input file. Edit every
+value marked `EDIT` for your site — domain, the `admin` network (required
+even as a dummy prefix if you have no real admin network), optional
+`bmc`/`inband` networks, the resource pools, and the MetalLB VIP pool and
+BGP peering parameters.
 
 ```bash
 # Creates /tmp/site-core-definitions.yaml, describing this site's networks,
@@ -104,6 +113,11 @@ metallb:
 EOF
 ```
 
+Render that file into the per-site Helm values the rest of this page
+consumes. This runs the same pinned bootstrap image the suspended Jobs
+below use, so the generator's behavior always matches what the cluster
+will run:
+
 ```bash
 # Render the per-site Helm values from site-core-definitions.yaml. Uses the
 # same pinned image as the bootstrap Jobs (see bootstrap.image in
@@ -118,6 +132,14 @@ podman run --rm --user "$(id -u):$(id -g)" \
 ```
 
 ## Site infrastructure
+
+Install Vault, NATS, and the site's Crunchy PostgreSQL cluster, along with
+TLS certificates and four Jobs created **suspended**: Vault configuration,
+the SSH console host key, site registration, and site-agent verification.
+Each is unsuspended in its own step later, once its prerequisites exist.
+The Vault configuration here runs single-instance with file storage
+(`standalone`), not the Raft HA mode used elsewhere — sized for a single
+site, not a shared multi-tenant cluster.
 
 ```bash
 # Installs Vault, NATS, and the site’s Crunchy PostgreSQL cluster, along # with TLS certificates and the four suspended site bootstrap Jobs.
@@ -136,7 +158,7 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-site-infra ./charts/site-infra \
   --set vault.server.ha.enabled=false \
   --set vault.server.ha.raft.enabled=false \
   --set vault.server.standalone.enabled=true \
-  --set-string 'vault.server.standalone.config=listener "tcp" {
+--set-json "vault.server.standalone.config=$(printf '%s' 'listener "tcp" {
   address = "[::]:8200"
   tls_cert_file = "/vault/userconfig/vault-tls/tls.crt"
   tls_key_file = "/vault/userconfig/vault-tls/tls.key"
@@ -145,14 +167,25 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-site-infra ./charts/site-infra \
 storage "file" {
   path = "/vault/data"
 }
-disable_mlock = true'
+disable_mlock = true
+' | jq -Rs .)"
 ```
+
+Wait for the Vault pod to come up before continuing — it will be
+`Running` but still sealed:
 
 ```bash
 oc -n nico-system wait --for=condition=Ready pod/vault-0 --timeout=150s
 ```
 
 ## Vault initialization and unseal
+
+A fresh Vault is empty and sealed; it can't serve secrets or issue
+certificates until this one-time ceremony runs. This generates a single
+unseal key and root token (`-key-shares=1 -key-threshold=1`, appropriate
+for a single-site standalone Vault), unseals Vault with that key,
+confirms Vault is initialized/unsealed/using file storage, and stores the
+root token in a Secret so the next step's Job can authenticate.
 
 > [!IMPORTANT]
 > Protect `vault_init_file`. It contains the Vault unseal key and initial root
@@ -193,6 +226,11 @@ jq '{
 
 ## Vault configuration
 
+Unsuspend the Job that turns the now-unsealed Vault into the site's
+certificate authority: it sets up Vault's secret stores, authentication,
+and access policies, then blocks until the Vault-backed certificate
+issuer NICo Core depends on is actually `Ready`.
+
 ```bash
 # This Job configures Vault’s secret stores, authentication, and access policies, then waits for the Vault-backed certificate issuer to become ready.
 oc -n nico-system patch job nico-configure-vault --type=merge -p '{"spec":{"suspend":false}}'
@@ -202,6 +240,10 @@ oc -n nico-system logs job/nico-configure-vault
 
 ## SSH console host key
 
+Unsuspend the Job that provisions the SSH console's host key — it creates
+the Secret if missing, and leaves an existing key alone on reruns, so the
+console's host identity doesn't change across redeploys.
+
 ```bash
 # This Job creates the SSH console host-key Secret if it is missing and preserves the existing key on reruns.
 oc -n nico-system patch job nico-ensure-console-key --type=merge -p '{"spec":{"suspend":false}}'
@@ -210,6 +252,13 @@ oc -n nico-system logs job/nico-ensure-console-key
 ```
 
 ## NICo Core
+
+With Vault configured and issuing certificates, install NICo Core itself.
+Core needs its own scoped Vault token (created below if it doesn't already
+exist, rather than handing it the root token), the generated site network
+values, and the cluster's ingress domain so its gRPC API certificate
+carries the right SAN. The last line creates the passthrough Route that
+exposes that gRPC endpoint outside the cluster.
 
 > [!IMPORTANT]
 > **Flow is disabled for this bootstrap test.** The configured Flow image
@@ -242,51 +291,17 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-core ./components/infra-controller
   --set-string "nico-api.certificate.extraDnsNames[1]=nico-api-grpc-nico-system.${cluster_domain}" \
   --set-string nico-api.envFrom.vaultToken.secretName=nico-core-vault-token \
   --set-string nico-bmc-proxy.envFrom.vaultToken.secretName=nico-core-vault-token \
-  --set nico-api.containerSecurityContext=null \
-  --set nico-pxe.containerSecurityContext=null \
   --set nico-flow.enabled=false
 
 oc -n nico-system get route nico-api-grpc >/dev/null 2>&1 ||
   oc -n nico-system create route passthrough nico-api-grpc --service=nico-api --port=grpc
 ```
 
-## Site registration
+`charts/values/nico-core.yaml` already supplies OpenShift-safe component
+security contexts, so don’t null them on the command line.
 
-```bash
-# Supply the shared Keycloak client credential from the cloud runbook if needed.
-if ! oc -n nico-system get secret nico-site-registration-client -o name >/dev/null 2>&1; then
-  oc -n nico-rest get secret keycloak-client-secret -o json |
-    jq -ec '.data["keycloak-client-secret"] | select(type == "string" and length > 0) |
-      {apiVersion:"v1",kind:"Secret",metadata:{name:"nico-site-registration-client",namespace:"nico-system"},data:{"client-secret":.}}' |
-    oc create -f -
-fi
+## Next steps
 
-# This Job looks up or creates the site in NICo Cloud and stores its registration details in a Secret for the site agent.
-oc -n nico-system patch job nico-register-site --type=merge -p '{"spec":{"suspend":false}}'
-oc -n nico-system wait --for=condition=complete job/nico-register-site --timeout=300s
-oc -n nico-system logs job/nico-register-site
-```
-
-## NICo site agent
-
-```bash
-# Install the agent using the site UUID and registration Secret created by the registration Job. Then verify that its Temporal worker starts.
-site_uuid=$(oc -n nico-system get secret site-registration \
-  -o jsonpath='{.data.site-uuid}' | base64 -d)
-
-test -n "$site_uuid" &&
-  HELM_NO_PLUGINS=1 helm upgrade --install nico-rest-site-agent \
-    ./components/infra-controller/helm/rest/nico-rest-site-agent \
-    --namespace nico-system --wait --timeout 5m \
-    -f charts/values/nico-rest-site-agent.yaml \
-    --set-string "envConfig.CLUSTER_ID=$site_uuid" \
-    --set-string "envConfig.TEMPORAL_SUBSCRIBE_NAMESPACE=$site_uuid" \
-    --set bootstrap.enabled=false
-```
-
-```bash
-# Verify the agent's Temporal certificate files are populated and its worker starts.
-oc -n nico-system patch job nico-verify-site-agent --type=merge -p '{"spec":{"suspend":false}}'
-oc -n nico-system wait --for=condition=complete job/nico-verify-site-agent --timeout=300s
-oc -n nico-system logs job/nico-verify-site-agent
-```
+With Vault unsealed, NICo Core installed, and its gRPC Route in place,
+proceed to [Registering a site and deploying NICo](../12-site-registration/)
+to connect this site to the cloud.

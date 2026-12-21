@@ -1,6 +1,6 @@
 ---
 title: "Deploying OpenShift"
-weight: 7
+weight: 21
 ---
 
 NICo provisions OpenShift worker nodes on AI Factory bare-metal compute nodes

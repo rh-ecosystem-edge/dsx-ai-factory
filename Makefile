@@ -11,6 +11,8 @@
 #   make deploy-all-site SITE=<name>
 #   make deploy-site-agent SITE_NAME=<name>
 
+$(warning Warning - make targets are deprecated, see deployment documentation)
+
 # Use bash so recipes can rely on process substitution (e.g. --set-file <(...)).
 SHELL := /bin/bash
 

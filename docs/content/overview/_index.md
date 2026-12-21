@@ -1,6 +1,6 @@
 ---
 title: "Architecture"
-weight: 1
+weight: 2
 description: "Two-cluster model, NICo and RMS components, provisioning flow"
 ---
 
