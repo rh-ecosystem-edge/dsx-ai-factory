@@ -125,6 +125,119 @@ done
 helm dependency update charts/dsx-ai-factory/
 ```
 
+## PXE boot artifacts
+
+NICo's PXE boot chain uses four boot blobs. The three RHEL 10-based ones are
+built in this repository with [mkosi](https://github.com/systemd/mkosi) as
+**downstream-only profiles** — the upstream `components/infra-controller`
+submodule is never modified. They replace the upstream Ubuntu-based profiles.
+
+| Artifact | Source | Type |
+|----------|--------|------|
+| `ipxe.efi` | compiled from `components/infra-controller/pxe/ipxe/` | NICo-patched iPXE EFI binary |
+| `qcow-imager.efi` | `scripts/pxe/mkosi.profiles/qcow-imager-rhel10-x86_64/` | RHEL 10 UKI running `scripts/pxe/disk_imaging.sh` |
+| `scout.efi` | `scripts/pxe/mkosi.profiles/scout-rhel10-loader-x86_64/` | RHEL 10 UKI (Scout loader) |
+| `scout.squashfs` | `scripts/pxe/mkosi.profiles/scout-rhel10-oss-x86_64/` | RHEL 10 rootfs with `forge-scout` at `/opt/forge/` |
+
+Everything is assembled by the multi-stage
+`docker/infra-controller/Dockerfile.infra-controller-pxe`, which bakes all four
+blobs into a self-contained image at `/forge-boot-artifacts/blobs/internal/x86_64/`.
+
+### Constraints
+
+- **Kernel pinning** — all three RHEL profiles must use the same pinned kernel
+  (`kernel-core-6.12.0-211.64.1.el10_2` at the time of writing). Update them
+  together.
+- **RHSM entitlements** — every build stage registers with subscription-manager
+  using an RHSM organization ID and activation key with RHEL 10 entitlements.
+  Subscription certificates are extracted at build time and injected into mkosi
+  via `SandboxTrees` (`../rhsm-certs`, `../gpg-keys` relative to each profile);
+  these directories are created by the Docker build and are not committed.
+- **dnf5** — mkosi uses a `mkosi-dnf5` wrapper script (see the Dockerfile).
+  `scripts/pxe/pkgmngr-config/etc/dnf/dnf.conf` is injected via
+  `PackageManagerTrees` because dnf5 needs `optional_metadata_types=filelists`
+  for full dependency resolution.
+
+### Building locally
+
+The mkosi stages need mount-namespace privileges, so the container build must
+run `--privileged` (from the repository root, with submodules initialized):
+
+```bash
+git submodule update --init --recursive
+
+# mktemp -d creates a private (0700) directory so the credentials are not
+# readable by other local users; remove it once the build is done.
+secrets_dir=$(mktemp -d)
+printf '%s' "$RHSM_ORG" > "$secrets_dir/rhsm_org"
+printf '%s' "$RHSM_ACTIVATIONKEY" > "$secrets_dir/rhsm_activationkey"
+
+podman build --privileged \
+  -f docker/infra-controller/Dockerfile.infra-controller-pxe \
+  --secret id=rhsm_org,src="$secrets_dir/rhsm_org" \
+  --secret id=rhsm_activationkey,src="$secrets_dir/rhsm_activationkey" \
+  .
+
+rm -rf "$secrets_dir"
+```
+
+The same build runs in CI on pull requests (`build.yml`, `build-pxe-image` job)
+but is best-effort there: GitHub-hosted runners cannot run privileged
+containers, so the job is `continue-on-error` until a self-hosted privileged
+runner is available.
+
+### Releasing `infra-controller-pxe` (manual)
+
+`release.yml` **excludes** `infra-controller-pxe` from the publish matrix
+because of the privileged-runner requirement. For each release, build and push
+it manually from a privileged machine — **from a fresh clone of the release
+tag** (see below), not a working copy of `main` — tagging it the same way
+the release pipeline tags the other images:
+
+```bash
+(
+# VERSION = the infra-controller version for this release (see the "versions"
+# job in release.yml), e.g. v2.2.0-rh.1; TAG = the vYY.MM.N release tag being
+# published; BRANCH = the YY.MM release branch (used only as an image tag)
+VERSION=<component-version>
+TAG=<vYY.MM.N>
+BRANCH=<YY.MM>
+
+# Build from a fresh clone of the release tag — never from a working copy of
+# main, and never from an existing checkout, which may be stale or dirty. A
+# fresh clone guarantees the image matches the tag it is pushed under; set -e
+# stops the procedure before anything is pushed if any step fails. The
+# subshell keeps the cd local and makes the EXIT trap remove the workdir as
+# soon as the procedure finishes.
+set -e
+workdir=$(mktemp -d)   # private (0700): the clone and credentials never leave it
+trap 'rm -rf "$workdir"' EXIT
+git clone --branch "$TAG" --recurse-submodules \
+  https://github.com/rh-ecosystem-edge/dsx-ai-factory.git "$workdir/repo"
+cd "$workdir/repo"
+
+printf '%s' "$RHSM_ORG" > "$workdir/rhsm_org"
+printf '%s' "$RHSM_ACTIVATIONKEY" > "$workdir/rhsm_activationkey"
+
+podman build --privileged \
+  --build-arg VERSION="$VERSION" \
+  --secret id=rhsm_org,src="$workdir/rhsm_org" \
+  --secret id=rhsm_activationkey,src="$workdir/rhsm_activationkey" \
+  -t ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION" \
+  -f docker/infra-controller/Dockerfile.infra-controller-pxe \
+  .
+
+podman push ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION"
+# Also push the branch tag and latest, matching the release pipeline:
+podman tag ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION" \
+  ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$BRANCH"
+podman tag ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION" \
+  ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:latest
+podman push ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$BRANCH"
+podman push ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:latest
+)
+```
+
 ## CI pipelines
 
 | Workflow | Trigger | Purpose |
@@ -135,3 +248,7 @@ helm dependency update charts/dsx-ai-factory/
 | `release.yml` | Push to `YY.MM` branch | Publishes images to GHCR, deploys Hugo docs |
 
 Renovate opens submodule update PRs automatically for components in normal state (not in patch state).
+
+`infra-controller-pxe` (which contains the RHEL 10 boot artifacts) is **not**
+published by `release.yml` — it requires a privileged build host. See
+[PXE boot artifacts](#pxe-boot-artifacts) above for the manual release procedure.

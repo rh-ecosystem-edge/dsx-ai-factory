@@ -35,7 +35,8 @@ components/       Git submodules, one per component (pinned to release tags)
 charts/           Helm charts, one subdirectory per component
 docs/             Hugo documentation site (staging for Red Hat docs)
 patches/          Temporary patches pending upstream merge
-scripts/          Build, release, and helper scripts
+scripts/          Build, release, and helper scripts; scripts/pxe/ holds the
+                  RHEL 10 boot-artifact mkosi profiles (see CONTRIBUTING.md)
 .github/
   workflows/      CI/CD pipelines
 ```
@@ -95,6 +96,9 @@ Fixes land on `main` first, then are cherry-picked onto the active release branc
 | `watch-base-image.yml` | Daily | Bumps UBI base image digest when it changes |
 | `build.yml` | Pull request | Builds container images, lints Helm charts |
 | `release.yml` | Push to `YY.MM` branch | Publishes images to GHCR, deploys Hugo docs |
+
+`infra-controller-pxe` (RHEL 10 boot artifacts) is built and pushed manually —
+see "PXE boot artifacts" in CONTRIBUTING.md.
 
 Renovate opens submodule update PRs for components in normal state (not patch state).
 
