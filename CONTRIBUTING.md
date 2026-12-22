@@ -190,36 +190,42 @@ runner is available.
 
 `release.yml` **excludes** `infra-controller-pxe` from the publish matrix
 because of the privileged-runner requirement. For each release, build and push
-it manually from a privileged machine — **from a checkout of the release
-revision** (see below), not a working copy of `main` — tagging it the same way
+it manually from a privileged machine — **from a fresh clone of the release
+tag** (see below), not a working copy of `main` — tagging it the same way
 the release pipeline tags the other images:
 
 ```bash
+(
 # VERSION = the infra-controller version for this release (see the "versions"
-# job in release.yml), e.g. v2.2.0-rh.1; BRANCH = the YY.MM release branch
+# job in release.yml), e.g. v2.2.0-rh.1; TAG = the vYY.MM.N release tag being
+# published; BRANCH = the YY.MM release branch (used only as an image tag)
 VERSION=<component-version>
+TAG=<vYY.MM.N>
 BRANCH=<YY.MM>
 
-# Build from the release revision — never from a working copy of main.
-git fetch --tags
-git checkout "$BRANCH"   # or the vYY.MM.N release tag being published
-git submodule update --init --recursive
+# Build from a fresh clone of the release tag — never from a working copy of
+# main, and never from an existing checkout, which may be stale or dirty. A
+# fresh clone guarantees the image matches the tag it is pushed under; set -e
+# stops the procedure before anything is pushed if any step fails. The
+# subshell keeps the cd local and makes the EXIT trap remove the workdir as
+# soon as the procedure finishes.
+set -e
+workdir=$(mktemp -d)   # private (0700): the clone and credentials never leave it
+trap 'rm -rf "$workdir"' EXIT
+git clone --branch "$TAG" --recurse-submodules \
+  https://github.com/rh-ecosystem-edge/dsx-ai-factory.git "$workdir/repo"
+cd "$workdir/repo"
 
-# mktemp -d creates a private (0700) directory so the credentials are not
-# readable by other local users; remove it once the build is done.
-secrets_dir=$(mktemp -d)
-printf '%s' "$RHSM_ORG" > "$secrets_dir/rhsm_org"
-printf '%s' "$RHSM_ACTIVATIONKEY" > "$secrets_dir/rhsm_activationkey"
+printf '%s' "$RHSM_ORG" > "$workdir/rhsm_org"
+printf '%s' "$RHSM_ACTIVATIONKEY" > "$workdir/rhsm_activationkey"
 
 podman build --privileged \
   --build-arg VERSION="$VERSION" \
-  --secret id=rhsm_org,src="$secrets_dir/rhsm_org" \
-  --secret id=rhsm_activationkey,src="$secrets_dir/rhsm_activationkey" \
+  --secret id=rhsm_org,src="$workdir/rhsm_org" \
+  --secret id=rhsm_activationkey,src="$workdir/rhsm_activationkey" \
   -t ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION" \
   -f docker/infra-controller/Dockerfile.infra-controller-pxe \
   .
-
-rm -rf "$secrets_dir"
 
 podman push ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION"
 # Also push the branch tag and latest, matching the release pipeline:
@@ -229,6 +235,7 @@ podman tag ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSI
   ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:latest
 podman push ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$BRANCH"
 podman push ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:latest
+)
 ```
 
 ## CI pipelines
