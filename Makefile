@@ -572,7 +572,7 @@ deploy-rms: ensure-rms-pvc ## Deploy Rack Management Service (RMS)
 deploy-nvsentinel-infra: ## Deploy NVSentinel's OpenShift SCC add-on (install before/with deploy-nvsentinel)
 	helm upgrade --install -n nvsentinel nvsentinel-infra \
 		$(NVSENTINEL_INFRA_CHART)/ \
-		--create-namespace --wait --timeout 5m
+		--create-namespace --wait --timeout 10m
 
 deploy-nvsentinel: deploy-nvsentinel-infra ## Deploy NVSentinel (set SNO=1 to layer the single-node overlay)
 	helm upgrade --install -n nvsentinel nvsentinel \

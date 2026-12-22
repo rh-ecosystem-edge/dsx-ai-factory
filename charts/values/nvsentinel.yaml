@@ -7,22 +7,22 @@
 # NICo provisions (not the management cluster).
 #
 # Installed from components/nvsentinel/distros/kubernetes/nvsentinel (pinned
-# submodule tag v1.35.0), or its published OCI artifact once one exists.
+# submodule tag v1.37.0), or its published OCI artifact once one exists.
 # Pair with charts/nvsentinel-infra/ (installed first, or alongside) for the
 # OpenShift SCC binding the daemonsets below need.
 # =============================================================================
 
 global:
-  # Pinned to the v1.35.0 release tag. Upstream's own default
+  # Pinned to the v1.37.0 release tag. Upstream's own default
   # (global.image.tag: "main") is a moving floating tag, and
   # gpu-health-monitor's dcgm-4.x daemonset appends a literal "-dcgm-4.x" to
   # whatever this resolves to. Confirmed from nvsentinel's own release.yml:
   # on a tag push, the published image tag is the git tag verbatim (no
   # sanitization needed for a plain "vX.Y.Z" tag). Still worth confirming
-  # both ghcr.io/nvidia/nvsentinel/<image>:v1.35.0 and its "-dcgm-4.x"
+  # both ghcr.io/nvidia/nvsentinel/<image>:v1.37.0 and its "-dcgm-4.x"
   # variant actually exist before the first install.
   image:
-    tag: v1.35.0
+    tag: v1.37.0
 
   # OpenShift SELinux type for pods needing host-path access (platform
   # connector socket, NIC monitor state dirs, audit log dir). Paired with the
@@ -61,19 +61,19 @@ global:
 labeler:
   assumeDriverInstalled: true
   image:
-    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-labeler
+    repository: quay.io/rh-ee-skapon/nvsentinel-labeler
   nvidiaLabeler:
     image:
-      repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-nvidia-labeler
+      repository: quay.io/rh-ee-skapon/nvsentinel-nvidia-labeler
 
 # =============================================================================
 # Our own built images (step 4 of NVSENTINEL-OCP-PLAN.md's suggested order of
 # work) — swaps every one of the 29 images from upstream's
 # ghcr.io/nvidia/nvsentinel/* to ours, built in docker/nvsentinel/ and
 # published by release.yml's publish-nvsentinel job. Tag stays global.image.tag
-# (v1.35.0, set above) — that's exactly what publish-nvsentinel tags these
+# (v1.37.0, set above) — that's exactly what publish-nvsentinel tags these
 # with (its component_version() does `git describe` on the pinned submodule,
-# which resolves to v1.35.0 since there are no patches). Only .repository is
+# which resolves to v1.37.0 since there are no patches). Only .repository is
 # overridden per image below; .tag is left unset so it keeps falling back to
 # global.image.tag.
 #
@@ -110,7 +110,7 @@ fault-remediation:
 
 gpu-health-monitor:
   image:
-    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-gpu-health-monitor
+    repository: quay.io/rh-ee-skapon/nvsentinel-gpu-health-monitor
 
 health-events-analyzer:
   image:
@@ -143,12 +143,12 @@ lifecycle-manager:
 
 metadata-collector:
   image:
-    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-metadata-collector
+    repository: quay.io/rh-ee-skapon/nvsentinel-metadata-collector
   # pod-device-mapper is a sub-image of metadata-collector, keyed under
   # podMapper (charts/metadata-collector/templates/pod-device-mapper-daemonset.yaml:24).
   podMapper:
     image:
-      repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-pod-device-mapper
+      repository: quay.io/rh-ee-skapon/nvsentinel-pod-device-mapper
 
 nic-health-monitor:
   image:
@@ -171,7 +171,7 @@ nvhv-health-monitor:
 # templates/platform-connector-deployment-deployment.yaml.
 platformConnector:
   image:
-    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-platform-connectors
+    repository: quay.io/rh-ee-skapon/nvsentinel-platform-connectors
 
 slurm-drain-monitor:
   image:
@@ -179,7 +179,7 @@ slurm-drain-monitor:
 
 syslog-health-monitor:
   image:
-    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-syslog-health-monitor
+    repository: quay.io/rh-ee-skapon/nvsentinel-syslog-health-monitor
 
 # preflight: the main image is a clean single-key override, but its 3 preflight
 # check sub-images (preflight-dcgm-diag/nccl-loopback/nccl-allreduce) are Helm
@@ -262,6 +262,9 @@ incluster-file-server:
 mongodb-store:
   useBitnami: false
   usePerconaOperator: true
+  # The certified Percona operator is installed separately through OLM by the
+  # nvsentinel-infra chart, in this release namespace, before NVSentinel.
+  bundlePerconaOperator: false
   psmdb-db:
     # Passes straight into the Percona CR
     # (charts/mongodb-store/charts/psmdb-db/templates/cluster.yaml), already
