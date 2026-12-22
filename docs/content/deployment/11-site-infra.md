@@ -26,12 +26,10 @@ even as a dummy prefix if you have no real admin network), optional
 `bmc`/`inband` networks, the resource pools, and the MetalLB VIP pool and
 BGP peering parameters.
 
-```bash
-# Creates /tmp/site-core-definitions.yaml, describing this site's networks,
-# IP/VNI pools, and MetalLB/BGP peering. The next step reads this file to generate
-# this site's Helm values.
+Save this file as `site-core-definitions.yaml`:
+
+```yaml {title="site-core-definitions.yaml"}
 # Edit every value below for your site before continuing.
-cat > /tmp/site-core-definitions.yaml <<'EOF'
 schemaVersion: 1
 
 domain: nico.local                 # EDIT: this site's DNS domain
@@ -110,7 +108,6 @@ metallb:
   #   interface: ens1f0
   #   address: 10.0.2.5
   #   prefixLength: 24
-EOF
 ```
 
 Render that file into the per-site Helm values the rest of this page
@@ -125,7 +122,7 @@ will run:
 mkdir -p charts/values/generated
 
 podman run --rm --user "$(id -u):$(id -g)" \
-  -v "/tmp/site-core-definitions.yaml:/in/site-core-definitions.yaml:ro,Z" \
+  -v "$PWD/site-core-definitions.yaml:/in/site-core-definitions.yaml:ro,Z" \
   -v "$PWD/charts/values/generated:/out:Z" \
   quay.io/rh-ee-skapon/nico-bootstrap@sha256:afecd387ec88b63c4f6179f5bd464e4d7923e6c8bfe85d70321ba007510037f1 \
   generate-site-values.py --in /in/site-core-definitions.yaml --out /out

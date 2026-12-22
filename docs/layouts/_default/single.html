@@ -37,13 +37,13 @@
             {{ .Content }}
         </div>
         <nav class="page-nav" aria-label="Previous and next pages">
-            {{ with .PrevInSection }}
+            {{ with .NextInSection }}
             <a class="page-nav-prev" href="{{ .Permalink }}">
                 <span>← Previous</span>
                 <span class="page-nav-title">{{ .Title }}</span>
             </a>
             {{ end }}
-            {{ with .NextInSection }}
+            {{ with .PrevInSection }}
             <a class="page-nav-next" href="{{ .Permalink }}">
                 <span>Next →</span>
                 <span class="page-nav-title">{{ .Title }}</span>

@@ -1,5 +1,5 @@
 ---
-title: "Deploying Cluster Controllers"
+title: "Deploying cluster controllers"
 weight: 3
 ---
 
