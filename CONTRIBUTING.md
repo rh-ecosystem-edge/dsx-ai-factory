@@ -166,14 +166,19 @@ run `--privileged` (from the repository root, with submodules initialized):
 ```bash
 git submodule update --init --recursive
 
-echo -n "$RHSM_ORG" > /tmp/rhsm_org
-echo -n "$RHSM_ACTIVATIONKEY" > /tmp/rhsm_activationkey
+# mktemp -d creates a private (0700) directory so the credentials are not
+# readable by other local users; remove it once the build is done.
+secrets_dir=$(mktemp -d)
+printf '%s' "$RHSM_ORG" > "$secrets_dir/rhsm_org"
+printf '%s' "$RHSM_ACTIVATIONKEY" > "$secrets_dir/rhsm_activationkey"
 
 podman build --privileged \
   -f docker/infra-controller/Dockerfile.infra-controller-pxe \
-  --secret id=rhsm_org,src=/tmp/rhsm_org \
-  --secret id=rhsm_activationkey,src=/tmp/rhsm_activationkey \
+  --secret id=rhsm_org,src="$secrets_dir/rhsm_org" \
+  --secret id=rhsm_activationkey,src="$secrets_dir/rhsm_activationkey" \
   .
+
+rm -rf "$secrets_dir"
 ```
 
 The same build runs in CI on pull requests (`build.yml`, `build-pxe-image` job)
@@ -185,8 +190,9 @@ runner is available.
 
 `release.yml` **excludes** `infra-controller-pxe` from the publish matrix
 because of the privileged-runner requirement. For each release, build and push
-it manually from a privileged machine, tagging it the same way the release
-pipeline tags the other images:
+it manually from a privileged machine — **from a checkout of the release
+revision** (see below), not a working copy of `main` — tagging it the same way
+the release pipeline tags the other images:
 
 ```bash
 # VERSION = the infra-controller version for this release (see the "versions"
@@ -194,16 +200,26 @@ pipeline tags the other images:
 VERSION=<component-version>
 BRANCH=<YY.MM>
 
-echo -n "$RHSM_ORG" > /tmp/rhsm_org
-echo -n "$RHSM_ACTIVATIONKEY" > /tmp/rhsm_activationkey
+# Build from the release revision — never from a working copy of main.
+git fetch --tags
+git checkout "$BRANCH"   # or the vYY.MM.N release tag being published
+git submodule update --init --recursive
+
+# mktemp -d creates a private (0700) directory so the credentials are not
+# readable by other local users; remove it once the build is done.
+secrets_dir=$(mktemp -d)
+printf '%s' "$RHSM_ORG" > "$secrets_dir/rhsm_org"
+printf '%s' "$RHSM_ACTIVATIONKEY" > "$secrets_dir/rhsm_activationkey"
 
 podman build --privileged \
   --build-arg VERSION="$VERSION" \
-  --secret id=rhsm_org,src=/tmp/rhsm_org \
-  --secret id=rhsm_activationkey,src=/tmp/rhsm_activationkey \
+  --secret id=rhsm_org,src="$secrets_dir/rhsm_org" \
+  --secret id=rhsm_activationkey,src="$secrets_dir/rhsm_activationkey" \
   -t ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION" \
   -f docker/infra-controller/Dockerfile.infra-controller-pxe \
   .
+
+rm -rf "$secrets_dir"
 
 podman push ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-pxe:"$VERSION"
 # Also push the branch tag and latest, matching the release pipeline:
