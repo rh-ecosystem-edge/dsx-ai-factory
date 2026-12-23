@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+{{- if .Values.bootstrap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nico-site-bootstrap
+  namespace: {{ .Release.Namespace }}
+data:
+  site-bootstrap.yaml: |
+    {{- toYaml .Values.bootstrap.config | nindent 4 }}
+  {{- with .Values.bootstrap.siteScript }}
+  site-bootstrap.py: |
+    {{- . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.bootstrap.siteUtils }}
+  bootstrap_utils.py: |
+    {{- . | nindent 4 }}
+  {{- end }}
+{{- end }}

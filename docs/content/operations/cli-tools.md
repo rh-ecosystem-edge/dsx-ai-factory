@@ -15,18 +15,38 @@ maintenance mode, and day-2 operations on `nico-api`.
 
 ### Setup (one-time)
 
-Issue a client certificate from Vault using `make vault-admin-cert` (valid 24
-hours, re-run when expired). The certificate and CA are written to
-`~/.config/nico/`:
+Issue a client certificate from Vault's `nico-cli-client` PKI role (valid 24
+hours — re-run when it expires):
+
+```bash
+mkdir -p ~/.nico
+
+root_token=$(oc get secret vault-unseal-secret -n nico-system \
+  -o jsonpath='{.data.root-token}' | base64 -d)
+
+cert_json=$(oc exec vault-0 -n nico-system -c vault -- sh -c "
+  VAULT_ADDR=https://vault.nico-system:8200 \
+  VAULT_CACERT=/tmp/ca-bundle.pem \
+  VAULT_TOKEN=$root_token \
+  vault write -format=json nicoca/issue/nico-cli-client common_name=nico-admin ttl=24h")
+
+echo "$cert_json" | jq -r '.data.certificate' > ~/.nico/admin-tls.crt
+echo "$cert_json" | jq -r '.data.private_key' > ~/.nico/admin-tls.key
+echo "$cert_json" | jq -r '.data.issuing_ca'  > ~/.nico/admin-ca.crt
+chmod 600 ~/.nico/admin-tls.key
+```
+
+This writes three files to `~/.nico/`:
 
 ```
-~/.config/nico/
-  nico-root-ca.crt     CA that signed the nico-api server cert
-  nico-admin-cli.crt   admin client leaf cert
-  nico-admin-cli.key   admin client private key
+~/.nico/
+  admin-tls.crt   admin client leaf cert
+  admin-tls.key   admin client private key (mode 600)
+  admin-ca.crt    CA that signed the nico-api server cert
 ```
 
-Find the `nico-api` endpoint — the passthrough route created by `make deploy-site`:
+Find the `nico-api` endpoint — the passthrough route created in
+[Deploying site infrastructure](../../deployment/11-site-infra/#nico-core):
 
 ```bash
 oc get route nico-api-grpc -n nico-system -o jsonpath='{.spec.host}'
@@ -54,7 +74,7 @@ export NICO_ADMIN_CLI_ADD_HOST=nico-api.nico-system.svc.cluster.local:127.0.0.1
 ### Usage
 
 ```bash
-# Run via wrapper (auto-mounts ~/.config/nico/)
+# Run via wrapper (auto-mounts ~/.nico)
 API_URL=https://... scripts/cli/nico-admin-cli machine show
 API_URL=https://... scripts/cli/nico-admin-cli expected-machine show
 API_URL=https://... scripts/cli/nico-admin-cli instance show

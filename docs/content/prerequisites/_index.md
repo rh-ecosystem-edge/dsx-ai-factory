@@ -1,6 +1,6 @@
 ---
 title: "Prerequisites"
-weight: 2
+weight: 3
 description: "Hardware, software, network, and subscription requirements"
 ---
 
@@ -109,20 +109,14 @@ The following subscriptions are required:
 | Tool | Version | Purpose |
 |---|---|---|
 | `oc` / `kubectl` | ≥ 4.22 | Cluster management |
-| `helm` | **4.x** | Chart installation (Helm 4 required — the kustomize post-renderer plugin uses the Helm 4 post-renderer protocol; Helm 3 fails to load it) |
-| `make` | — | Drives the deployment workflow (Makefile targets) |
-| `kustomize` | — | Post-render patches applied during Helm install |
-| `python3` | 3.x | Helper scripts (preflight checks, route patching) |
+| `helm` | **3.12+** | Chart installation (Helm 4 not yet supported — a values-merge regression, [helm/helm#32093](https://github.com/helm/helm/issues/32093), stops `null` overrides from removing subchart defaults) |
 | `jq` | — | JSON processing in the deploy scripts |
 | `git`, `curl`, `ssh-keygen` | — | Repository access and credential/certificate helpers |
 | `podman` | optional | Running the containerised CLI wrappers (`nico-admin-cli`, `nicocli`); not needed if you use the native CLI binaries |
 | GitHub account | — | Access to `ghcr.io/rh-ecosystem-edge/dsx-ai-factory` |
 
-Verify all required tools are installed. Some checks (cluster login, default StorageClass) require an active cluster session to your management cluster. 
+Verify all required tools are installed. Some checks (cluster login, default StorageClass) require an active cluster session to your management cluster.
 
-```bash
-make deploy-prereqs
-```
 ## Namespaces
 
 The deployment uses three namespaces on the management cluster:

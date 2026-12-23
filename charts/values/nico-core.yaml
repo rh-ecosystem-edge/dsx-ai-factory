@@ -57,7 +57,7 @@ nico-api:
     enabled: false
   externalService:
     enabled: false
-    externalTrafficPolicy: Local
+    externalTrafficPolicy: Cluster
   # annotations:
   #   metallb.universe.tf/loadBalancerIPs: "VIP"
   # x86_64 boot artifacts (scout kernel, initrd, squashfs). Replace with
@@ -185,6 +185,7 @@ nico-dhcp:
             - "0.0.0.0-255.255.255.255"
   externalService:
     enabled: false
+    externalTrafficPolicy: Cluster
     # annotations:
     #  metallb.universe.tf/loadBalancerIPs: "VIP"
 
@@ -240,6 +241,7 @@ nico-pxe:
   # your own image if targeting a different architecture or artifact set.
   externalService:
     enabled: false
+    externalTrafficPolicy: Cluster
     # annotations:
       # metallb.universe.tf/loadBalancerIPs: "VIP"
   bootArtifactContainers:
@@ -298,11 +300,18 @@ nico-ssh-console-rs:
       console_logging_enabled = true
       console_logs_path = "/var/log/consoles"
 
-# dockurr/chrony's entrypoint chowns /run/chrony, which fails under
-# OpenShift's arbitrary non-root UID. Not in our documented topology or
-# required by machine-a-tron testing.
+# The NICo NTP image runs chronyd non-root and stores runtime state under
+# /tmp. NET_BIND_SERVICE is required for its privileged UDP port.
 nico-ntp:
-  enabled: false
+  enabled: true
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-ntp
+    tag: v0.0.1-openshift.2
+    pullPolicy: IfNotPresent
+  containerSecurityContext:
+    capabilities:
+      drop: [ALL]
+      add: [NET_BIND_SERVICE]
 unbound:
   enabled: true
   image:
@@ -333,6 +342,7 @@ unbound:
       include: "/etc/unbound/local.conf.d/*.conf"
   externalService:
     enabled: false
+    externalTrafficPolicy: Cluster
   # annotations:
   #   metallb.universe.tf/loadBalancerIPs: "<UNBOUND_LB_IP>"
   # localConfig:

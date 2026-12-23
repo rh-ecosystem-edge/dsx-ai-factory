@@ -299,3 +299,13 @@ nodeNetwork:
   interface: ""
   address: ""
   prefixLength: 24
+
+# Manually started site bootstrap phases.
+bootstrap:
+  enabled: true
+  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:afecd387ec88b63c4f6179f5bd464e4d7923e6c8bfe85d70321ba007510037f1
+  config:
+    schemaVersion: 1
+  # Optional test override supplied with --set-file bootstrap.siteScript=...
+  siteScript: ""
+  siteUtils: ""

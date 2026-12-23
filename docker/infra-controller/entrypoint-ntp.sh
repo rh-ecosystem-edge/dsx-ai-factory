@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Generates /etc/chrony.conf from environment variables and starts chronyd.
+# Generates /tmp/chrony.conf from environment variables and starts chronyd.
 #
 # Environment variables:
 #   NTP_SERVERS    Comma-separated list of upstream NTP servers.
@@ -11,7 +11,7 @@
 
 set -e
 
-CONF=/etc/chrony.conf
+CONF=/tmp/chrony.conf
 
 {
   if [ -n "${NTP_SERVERS}" ]; then
@@ -29,8 +29,9 @@ CONF=/etc/chrony.conf
   echo "allow all"
   echo "makestep 1.0 3"
   echo "rtcsync"
-  echo "driftfile /var/lib/chrony/drift"
-  echo "logdir /var/log/chrony"
+  echo "driftfile /tmp/drift"
+  echo "logdir /tmp"
+  echo "pidfile /tmp/chronyd.pid"
 
   if [ -n "${NTP_DIRECTIVES}" ]; then
     echo "${NTP_DIRECTIVES}" | tr ',' '\n' | while IFS= read -r directive; do
@@ -40,4 +41,4 @@ CONF=/etc/chrony.conf
   fi
 } > "${CONF}"
 
-exec /usr/sbin/chronyd -d -f "${CONF}"
+exec /usr/sbin/chronyd -d -U -x -f "${CONF}"

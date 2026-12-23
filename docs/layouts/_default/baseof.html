@@ -99,6 +99,22 @@
         .devpreview-notice a { color: #c05800; }
         h2 { border-bottom: 2px solid #ee0000; padding-bottom: 8px; margin-top: 40px; }
         h3 { color: #ee0000; margin-top: 30px; }
+        .highlight {
+            position: relative;
+            margin: 20px 0;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        .highlight[title]::before {
+            content: attr(title);
+            display: block;
+            padding: 8px 15px;
+            background: #1f2021;
+            color: #f8f8f2;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            border-bottom: 1px solid #3b3a32;
+        }
         pre {
             background: #282828;
             color: #f8f8f2;

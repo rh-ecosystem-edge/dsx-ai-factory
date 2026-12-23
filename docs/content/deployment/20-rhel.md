@@ -1,6 +1,6 @@
 ---
 title: "Deploying RHEL"
-weight: 6
+weight: 20
 ---
 
 NICo provisions RHEL on AI Factory bare-metal compute nodes automatically.
