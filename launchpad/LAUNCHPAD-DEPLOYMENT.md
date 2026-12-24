@@ -127,6 +127,20 @@ Don't confuse it with the similarly-named
 directly to `--post-renderer` fails with `unable to find binary`. Always use
 the `PATH`-based invocation above, not a hardcoded path into the submodule.
 
+**Gotcha:** on the LaunchPad bastion, `kustomize` is installed via snap
+(strict confinement, only the `home`/`network`/`removable-media` interfaces
+connected). `render.sh` originally used `mktemp -d` (defaults to system
+`/tmp`), which the confined `kustomize` binary can't see — snapd silently
+substitutes an empty `/var/lib/snapd/void` for any path outside what its
+interfaces grant, so `kustomize build` fails with `unable to find
+kustomization.yaml` even though the real directory is populated correctly.
+This only surfaces when `--post-renderer-args` is actually used (without
+it, `render.sh` never calls `kustomize build` at all) — which nothing did
+until the SCC-fix patches above. Fixed in `render.sh` by creating the temp
+directory under `$HOME` instead (`mktemp -d
+"$HOME/.kustomize-post-renderer.XXXXXX"`), which the `home` interface
+covers.
+
 `--reuse-values` is important — it preserves whatever `--set` flags an
 earlier deploy used (e.g. certificate DNS names, image registry overrides)
 that aren't captured in the values files themselves.
@@ -216,6 +230,21 @@ oc rollout status deployment/nico-dhcp -n nico-system --timeout=90s
 
 Applied and verified live on 2026-11-26 — `nico-dhcp` came back healthy
 with the allowlist active.
+
+**Update 2026-12-02: this does not survive `nico-api` restarts, and the
+original MAC was wrong.** `nico-dhcp-config` is generated dynamically by
+`nico-api` at runtime from its own site config, not by the Helm chart — so
+there's no way to make this durable via `kustomize/nico-core/` (which only
+patches Helm's rendered output at deploy time, before this ConfigMap even
+exists) or via NICo's TOML config (no `client-class`/allowlist option
+exists in `infra-controller`'s config schema). By the time this was
+re-checked, the allowlist had reverted to completely absent (no filtering
+at all, not just stale) — same non-durable-override pattern as the
+`DPUFlavor` issue elsewhere in this doc. Separately, the original MAC for
+tray-6 (`e0:9d:73:87:03:70`) didn't match the actual deployed DPU's MAC
+(`e0:9d:73:87:03:85`) — re-patched with the correct MAC. **This needs to be
+reapplied after every `nico-api` restart** until/unless NICo gains a
+config-driven way to express this.
 
 ### Manual step: Vault BMC credential seeding (not yet done)
 
