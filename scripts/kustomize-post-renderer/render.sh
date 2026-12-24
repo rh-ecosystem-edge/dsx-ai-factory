@@ -11,8 +11,13 @@ set -euo pipefail
 
 KUSTOMIZE_DIR="${1:-}"
 
-TMPDIR=$(mktemp -d)
-trap "rm -rf $TMPDIR" EXIT
+# Under $HOME, not system /tmp: when kustomize is installed via snap (strict
+# confinement), it can only see paths granted by the `home` interface and
+# substitutes anything else with an empty /var/lib/snapd/void, silently
+# producing "unable to find kustomization.yaml" for a real, populated
+# directory under /tmp.
+TMPDIR=$(mktemp -d "$HOME/.kustomize-post-renderer.XXXXXX")
+trap 'rm -rf $TMPDIR' EXIT
 
 cat > "$TMPDIR/all.yaml.raw"
 
