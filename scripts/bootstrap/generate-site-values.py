@@ -39,8 +39,11 @@ SCHEMA = {
     "metallb": {
         "vipPool": str,
         "vips": {"api": str, "pxe": str, "dns": str, "dhcp": str, "ntp": list},
-        "bgp": {"localASN": int, "peerASN": int, "peerAddress": str},
-        "nodeNetwork": {"interface": str, "address": str, "prefixLength": int},
+        "bgp": {"localASN": int, "peers": list},
+        "nodeNetwork": {
+            "interface": str, "type": str, "address": str, "prefixLength": int,
+            "bond": {"mode": str, "members": list, "lacpRate": str, "miimon": int},
+        },
     },
 }
 
@@ -120,6 +123,32 @@ def validate_fnn(fnn):
         )
 
 
+def validate_bgp_peers(peers):
+    if not peers:
+        raise ValueError("metallb.bgp.peers: required field is missing or empty")
+    for peer in peers:
+        if not isinstance(peer, dict):
+            raise ValueError("metallb.bgp.peers: expected a list of mappings")
+        if not isinstance(peer.get("peerASN"), int):
+            raise ValueError("metallb.bgp.peers[].peerASN: required integer field is missing")
+        if not isinstance(peer.get("peerAddress"), str) or not peer["peerAddress"].strip():
+            raise ValueError("metallb.bgp.peers[].peerAddress: required field is missing")
+        if "peerPort" in peer and not isinstance(peer["peerPort"], int):
+            raise ValueError("metallb.bgp.peers[].peerPort: expected an integer")
+        if "name" in peer and (not isinstance(peer["name"], str) or not peer["name"].strip()):
+            raise ValueError("metallb.bgp.peers[].name: expected a non-empty string")
+
+
+def validate_node_network(node_network):
+    if not node_network:
+        return
+    node_type = node_network.get("type", "ethernet")
+    if node_type not in ("ethernet", "bond"):
+        raise ValueError("metallb.nodeNetwork.type: must be 'ethernet' or 'bond'")
+    if node_type == "bond" and not (node_network.get("bond") or {}).get("members"):
+        raise ValueError("metallb.nodeNetwork.bond.members: required when type is 'bond'")
+
+
 def validate_settings(config):
     """Validate the site-input YAML's shape, then the fields this script requires to render."""
     validate_schema(config, SCHEMA)
@@ -140,8 +169,11 @@ def validate_settings(config):
     metallb = config.get("metallb") or {}
     if "vipPool" not in metallb:
         raise ValueError("metallb.vipPool: required field is missing")
-    if "localASN" not in (metallb.get("bgp") or {}):
-        raise ValueError("metallb.bgp: required field is missing")
+    bgp = metallb.get("bgp") or {}
+    if "localASN" not in bgp:
+        raise ValueError("metallb.bgp.localASN: required field is missing")
+    validate_bgp_peers(bgp.get("peers") or [])
+    validate_node_network(metallb.get("nodeNetwork") or {})
     for ip in (metallb.get("vips") or {}).get("ntp") or []:
         if not isinstance(ip, str) or not ip.strip():
             raise ValueError("metallb.vips.ntp: expected a list of non-empty strings")
@@ -356,9 +388,12 @@ def render_infra_site(config):
                 "localASN": bgp["localASN"],
                 "peers": [
                     {
-                        "name": "tor", "peerASN": bgp["peerASN"],
-                        "peerAddress": bgp["peerAddress"], "peerPort": 179,
-                    },
+                        "name": peer.get("name") or f"tor-{i + 1}",
+                        "peerASN": peer["peerASN"],
+                        "peerAddress": peer["peerAddress"],
+                        "peerPort": peer.get("peerPort", 179),
+                    }
+                    for i, peer in enumerate(bgp["peers"])
                 ],
                 "advertisement": {"aggregationLength": 32, "communities": [], "localPref": 0},
             },
@@ -366,8 +401,15 @@ def render_infra_site(config):
         "nodeNetwork": {
             "enabled": bool(node_network),
             "interface": node_network.get("interface", ""),
+            "type": node_network.get("type", "ethernet"),
             "address": node_network.get("address", ""),
             "prefixLength": node_network.get("prefixLength", 24),
+            "bond": {
+                "mode": (node_network.get("bond") or {}).get("mode", "802.3ad"),
+                "members": (node_network.get("bond") or {}).get("members", []),
+                "lacpRate": (node_network.get("bond") or {}).get("lacpRate", "fast"),
+                "miimon": (node_network.get("bond") or {}).get("miimon", 100),
+            },
         },
     }
 

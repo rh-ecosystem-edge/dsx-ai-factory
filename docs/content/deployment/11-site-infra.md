@@ -35,12 +35,13 @@ schemaVersion: 1
 domain: nico.local                 # EDIT: this site's DNS domain
 dpuPolicy: ignore                  # EDIT: "ignore" (no DPUs) or "manage" (real DPUs)
 # fabricPrefixes:                  # EDIT: uncomment for FNN — tenant VPC prefixes only,
-#   - 10.180.65.0/24               # never the admin or underlay networks below
-#   - 10.181.0.0/24
+#   - 203.0.113.0/24               # never the admin or underlay networks below
+#   - 198.51.100.0/24
 
 networks:
   - name: admin                    # EDIT: required; at least one type: admin network
     type: admin
+    # Use the full VLAN prefix; reserveFirst can carve out static space.
     prefix: 192.168.255.0/24       # EDIT (dummy OK if no admin network)
     gateway: 192.168.255.1
   # - name: bmc                    # EDIT: uncomment if you have BMC/iDRAC hardware
@@ -55,15 +56,16 @@ networks:
   #   reserveFirst: 5
   #   allocationStrategy: reserved
 
+# Verify ASN, VNI, and loopback ranges aren't already used on your fabric.
 pools:
-  loIP: {start: 192.168.126.100, end: 192.168.126.150}        # EDIT: loopback IP pool
+  loIP: {start: 192.168.200.100, end: 192.168.200.150}        # EDIT: loopback IP pool
   vpcDpuLo: {start: 10.101.0.1, end: 10.101.0.254}            # EDIT: DPU loopback pool
   secondaryVtepIp: {start: 10.102.0.1, end: 10.102.0.254}     # EDIT: secondary VTEP pool
   vni: {start: 100000, end: 199999}                           # EDIT: VNI range
   vpcVni: {start: 0, end: 100}                                # EDIT: VPC VNI range
   externalVpcVni: {start: 300000, end: 399999}                # EDIT: external VPC VNI range
   vlanId: {start: 100, end: 4094}                             # EDIT: VLAN ID range
-  fnnAsn: {start: 4200000000, end: 4200000254}                # EDIT: fabric ASN range
+  fnnAsn: {start: 4200100000, end: 4200100254}                # EDIT: fabric ASN range
 
 # fnn:                              # EDIT: uncomment for FNN fabric routing (needs fabricPrefixes above)
 #   useVpcVrfLoopback: true
@@ -102,12 +104,23 @@ metallb:
     ntp: [192.168.100.9, 192.168.100.10, 192.168.100.11]  # EDIT: one per nico-ntp pod (3 by default)
   bgp:
     localASN: 65000                # EDIT: this cluster's ASN
-    peerASN: 65001                 # EDIT: ToR/fabric ASN
-    peerAddress: 192.168.1.1       # EDIT: ToR/fabric peering address
+    peers:                         # EDIT: one entry per ToR switch peering with MetalLB
+      - name: tor-1                # EDIT: optional; defaults to tor-1, tor-2, ...
+        peerASN: 65001             # EDIT: ToR/fabric ASN
+        peerAddress: 192.168.1.1   # EDIT: ToR/fabric peering address
+      - name: tor-2
+        peerASN: 65001
+        peerAddress: 192.168.1.2
   # nodeNetwork:                   # EDIT: uncomment if using a dedicated provisioning NIC
-  #   interface: ens1f0
+  #   interface: ens1f0             # single NIC name, or the bond name if type: bond
+  #   type: ethernet                # ethernet | bond
   #   address: 10.0.2.5
   #   prefixLength: 24
+  #   bond:                         # only read when type: bond
+  #     mode: 802.3ad
+  #     members: [ens1f0, ens1f1]
+  #     lacpRate: fast
+  #     miimon: 100
 ```
 
 Render that file into the per-site Helm values the rest of this page
@@ -124,8 +137,21 @@ mkdir -p charts/values/generated
 podman run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/site-core-definitions.yaml:/in/site-core-definitions.yaml:ro,Z" \
   -v "$PWD/charts/values/generated:/out:Z" \
-  quay.io/rh-ee-skapon/nico-bootstrap@sha256:afecd387ec88b63c4f6179f5bd464e4d7923e6c8bfe85d70321ba007510037f1 \
+  quay.io/rh-ee-skapon/nico-bootstrap@sha256:dd61721c04ca78c420c750d6872775f64725e3cd4be6efae2d648da585e6ab7d \
   generate-site-values.py --in /in/site-core-definitions.yaml --out /out
+```
+
+## Configure OVN gateway mode if needed
+
+If VIPs use a dedicated `nodeNetwork`, patch OVN-Kubernetes to local-gateway
+mode. This briefly disrupts node networking. See
+[Network prerequisites](../01-network-prerequisites/#3-the-provisioning-network).
+
+```bash
+oc patch network.operator cluster --type merge \
+  -p '{"spec":{"defaultNetwork":{"ovnKubernetesConfig":{"gatewayConfig":{"routingViaHost":true,"ipForwarding":"Global"}}}}}'
+
+oc rollout status daemonset/ovnkube-node -n openshift-ovn-kubernetes --timeout=10m
 ```
 
 ## Site infrastructure

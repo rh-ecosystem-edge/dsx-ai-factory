@@ -9,6 +9,11 @@ keycloakInstance:
     username: admin
     password: ""
 
+# Issue certificates for Keycloak and nico-rest-api Routes when the default
+# IngressController certificate is self-signed (e.g. bare metal clusters).
+routeCertificates:
+  enabled: false
+
 postgresql:
   enabled: true
   instances: 1
@@ -225,7 +230,7 @@ temporal:
 # Resume the bootstrap Job after the NICo REST API rollout.
 bootstrap:
   enabled: true
-  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:afecd387ec88b63c4f6179f5bd464e4d7923e6c8bfe85d70321ba007510037f1
+  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:dd61721c04ca78c420c750d6872775f64725e3cd4be6efae2d648da585e6ab7d
   config: {}
   # Optional test override supplied with --set-file bootstrap.cloudScript=...
   cloudScript: ""

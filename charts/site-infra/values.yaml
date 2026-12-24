@@ -296,14 +296,27 @@ nico-rest-common:
 # default — set interface/address per-site via SITE_INFRA_VALUES.
 nodeNetwork:
   enabled: false
+  # Name of the interface to configure. With type: bond this is the bond name
+  # to create (the members come from bond.members); with type: ethernet it is
+  # an existing NIC.
   interface: ""
+  # ethernet | bond. Use bond where the dataplane NIC is an LACP pair split
+  # across MLAG switch peers — a single member configured on its own will not
+  # forward.
+  type: ethernet
   address: ""
   prefixLength: 24
+  # Only read when type: bond.
+  bond:
+    mode: 802.3ad
+    members: []
+    lacpRate: fast
+    miimon: 100
 
 # Manually started site bootstrap phases.
 bootstrap:
   enabled: true
-  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:afecd387ec88b63c4f6179f5bd464e4d7923e6c8bfe85d70321ba007510037f1
+  image: quay.io/rh-ee-skapon/nico-bootstrap@sha256:dd61721c04ca78c420c750d6872775f64725e3cd4be6efae2d648da585e6ab7d
   config:
     schemaVersion: 1
   # Optional test override supplied with --set-file bootstrap.siteScript=...

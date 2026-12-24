@@ -11,6 +11,9 @@ wait-operators job gates on the NNCP CRD.
 {{- if .Values.nodeNetwork.enabled }}
 {{- if not .Values.nodeNetwork.interface }}{{- fail "nodeNetwork.enabled=true requires nodeNetwork.interface (the dataplane NIC)" }}{{- end }}
 {{- if not .Values.nodeNetwork.address }}{{- fail "nodeNetwork.enabled=true requires nodeNetwork.address (the dataplane NIC static IP)" }}{{- end }}
+{{- $type := .Values.nodeNetwork.type | default "ethernet" }}
+{{- if not (has $type (list "ethernet" "bond")) }}{{- fail "nodeNetwork.type must be either ethernet or bond" }}{{- end }}
+{{- if and (eq $type "bond") (empty .Values.nodeNetwork.bond.members) }}{{- fail "nodeNetwork.type=bond requires nodeNetwork.bond.members (the LACP member NICs)" }}{{- end }}
 apiVersion: nmstate.io/v1
 kind: NodeNetworkConfigurationPolicy
 metadata:
@@ -19,7 +22,7 @@ spec:
   desiredState:
     interfaces:
       - name: {{ .Values.nodeNetwork.interface }}
-        type: ethernet
+        type: {{ $type }}
         state: up
         ipv4:
           enabled: true
@@ -29,4 +32,15 @@ spec:
               prefix-length: {{ .Values.nodeNetwork.prefixLength }}
         ipv6:
           enabled: false
+        {{- if eq $type "bond" }}
+        link-aggregation:
+          mode: {{ .Values.nodeNetwork.bond.mode }}
+          port:
+            {{- range .Values.nodeNetwork.bond.members }}
+            - {{ . }}
+            {{- end }}
+          options:
+            miimon: "{{ .Values.nodeNetwork.bond.miimon }}"
+            lacp_rate: {{ .Values.nodeNetwork.bond.lacpRate }}
+        {{- end }}
 {{- end }}

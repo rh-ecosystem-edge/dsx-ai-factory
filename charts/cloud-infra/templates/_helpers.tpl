@@ -12,3 +12,15 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{- define "nvidia-infra-controller-cloud-infra.namespace" -}}
 {{ .Release.Namespace }}
 {{- end }}
+
+{{/*
+The cluster's apps wildcard domain, e.g. apps.example.com. Empty when the
+cluster's Ingress config isn't reachable (e.g. `helm template` run without
+a cluster connection) — callers must guard against an empty result.
+*/}}
+{{- define "nvidia-infra-controller-cloud-infra.clusterDomain" -}}
+{{- $ingress := lookup "config.openshift.io/v1" "Ingress" "" "cluster" -}}
+{{- if $ingress -}}
+{{ $ingress.spec.domain }}
+{{- end -}}
+{{- end }}
