@@ -1,7 +1,32 @@
 {{/*
 SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
 SPDX-License-Identifier: Apache-2.0
+
+When routeCertificates.enabled is set, issue a certificate for the route
+instead of using the cluster's default IngressController certificate.
 */}}
+{{- $clusterDomain := include "nvidia-infra-controller-cloud-infra.clusterDomain" . }}
+{{- if and .Values.routeCertificates.enabled $clusterDomain }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nico-rest-api-route-tls
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nvidia-infra-controller-cloud-infra.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  secretName: nico-rest-api-route-tls
+  issuerRef:
+    name: nico-rest-ca-issuer
+    kind: ClusterIssuer
+  dnsNames:
+  - nico-rest-api-nico-rest.{{ $clusterDomain }}
+---
+{{- end }}
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
@@ -18,3 +43,10 @@ spec:
   tls:
     termination: edge
     insecureEdgeTerminationPolicy: Redirect
+    {{- if .Values.routeCertificates.enabled }}
+    {{- $routeCert := lookup "v1" "Secret" .Release.Namespace "nico-rest-api-route-tls" }}
+    {{- if $routeCert }}
+    certificate: {{ index $routeCert.data "tls.crt" | b64dec | quote }}
+    key: {{ index $routeCert.data "tls.key" | b64dec | quote }}
+    {{- end }}
+    {{- end }}

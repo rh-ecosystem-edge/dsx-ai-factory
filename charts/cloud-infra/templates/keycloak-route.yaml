@@ -2,12 +2,33 @@
 SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
 SPDX-License-Identifier: Apache-2.0
 
-Keycloak reencrypt route — created as a post-install/post-upgrade hook at
-weight 15, after setup-issuers (weight 10) has created nico-root-ca-secret.
-This ensures the lookup for the destinationCACertificate succeeds on first
-install instead of requiring a manual patch step.
+Keycloak reencrypt route, created after setup-issuers so the destination CA
+lookup succeeds on first install. When routeCertificates.enabled is set, use
+a certificate issued for the route instead of the cluster's default.
 */}}
 {{- if .Values.keycloakInstance.enabled }}
+{{- $clusterDomain := include "nvidia-infra-controller-cloud-infra.clusterDomain" . }}
+{{- if and .Values.routeCertificates.enabled $clusterDomain }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: keycloak-route-tls
+  namespace: {{ .Values.keycloakInstance.namespace }}
+  labels:
+    {{- include "nvidia-infra-controller-cloud-infra.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  secretName: keycloak-route-tls
+  issuerRef:
+    name: nico-rest-ca-issuer
+    kind: ClusterIssuer
+  dnsNames:
+  - keycloak-rhbk-operator.{{ $clusterDomain }}
+---
+{{- end }}
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
@@ -31,5 +52,12 @@ spec:
     {{- $caSecret := lookup "v1" "Secret" "cert-manager" "nico-root-ca-secret" }}
     {{- if $caSecret }}
     destinationCACertificate: {{ index $caSecret.data "ca.crt" | b64dec | quote }}
+    {{- end }}
+    {{- if .Values.routeCertificates.enabled }}
+    {{- $routeCert := lookup "v1" "Secret" .Values.keycloakInstance.namespace "keycloak-route-tls" }}
+    {{- if $routeCert }}
+    certificate: {{ index $routeCert.data "tls.crt" | b64dec | quote }}
+    key: {{ index $routeCert.data "tls.key" | b64dec | quote }}
+    {{- end }}
     {{- end }}
 {{- end }}

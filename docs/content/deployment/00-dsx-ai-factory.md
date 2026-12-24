@@ -27,6 +27,7 @@ Verify these before starting the first chapter:
 | Helm **3.12+** | Helm 4 isn't supported yet — a values-merge regression ([helm/helm#32093](https://github.com/helm/helm/issues/32093)) stops `null` overrides from removing subchart defaults, which several charts here rely on |
 | Logged in to the target cluster (`oc whoami` succeeds) | All commands act on the currently logged-in cluster |
 | A default `StorageClass` | PostgreSQL, Vault, and NATS all provision PVCs; without one, those installs hang waiting for storage |
+| The cluster's `*.apps.<cluster_domain>` Route hostnames resolve from wherever you run these commands | Add host entries for the Routes if needed |
 
 ## What's next
 

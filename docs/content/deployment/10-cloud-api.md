@@ -20,7 +20,26 @@ Everything lands in the `nico-rest` namespace (plus the Keycloak operand in
 > deploying NICo Core.** NICo Core connects to these services at startup and
 > will crash-loop if they are absent.
 
-## Step 1 — Provision cloud dependencies
+Run all commands in the same shell session — later steps reuse variables set
+earlier.
+
+## Step 1 — Check whether Route certificates are needed
+
+This sets `cluster_domain` and `self_signed_ingress`.
+
+```bash
+cluster_domain=$(oc get ingresses.config.openshift.io cluster \
+  -o jsonpath='{.spec.domain}')
+
+if [ -z "$(oc get ingresscontroller default -n openshift-ingress-operator \
+  -o jsonpath='{.spec.defaultCertificate.name}' 2>/dev/null)" ]; then
+  self_signed_ingress=true
+else
+  self_signed_ingress=false
+fi
+```
+
+## Step 2 — Provision cloud dependencies
 
 This installs the PostgreSQL cluster, the Keycloak instance and realm,
 Temporal, the cloud Routes, and the (suspended) cloud bootstrap Job.
@@ -28,12 +47,13 @@ Temporal, the cloud Routes, and the (suspended) cloud bootstrap Job.
 The commands below first generate a Keycloak client secret, held in a
 temporary file so it never touches disk persistently, and pass it to Helm
 with `--set-file` rather than `--set` so it never lands in shell history or
-the Helm release's plain values. The same file is reused in Step 2, since
-both releases must agree on the same client secret. Installing the chart
-then waits for the Helm release itself to roll out; the final `oc wait`
-goes a step further and blocks until Keycloak has actually finished
-importing the `nico` realm — without it, the next step could start talking
-to Keycloak before the realm it depends on exists.
+the Helm release's plain values. The same file is reused in Step 3, since
+both releases must agree on the same client secret. If needed, the extra
+flags issue trusted Route certificates and configure bootstrap CA trust.
+Installing the chart then waits for the Helm release itself to roll out;
+the final `oc wait` goes a step further and blocks until Keycloak has
+actually finished importing the `nico` realm — without it, the next step
+could start talking to Keycloak before the realm it depends on exists.
 
 ```bash
 # Generate the shared Keycloak client credential for both cloud releases.
@@ -41,35 +61,43 @@ umask 077
 keycloak_client_secret_file=$(mktemp)
 openssl rand -hex 32 | tr -d '\n' > "$keycloak_client_secret_file"
 
+self_signed_flags=()
+if [ "$self_signed_ingress" = true ]; then
+  self_signed_flags=(
+    --set routeCertificates.enabled=true
+    --set bootstrap.config.tls.caSecretRef.namespace=cert-manager
+    --set bootstrap.config.tls.caSecretRef.name=nico-root-ca-secret
+    --set bootstrap.config.tls.caSecretRef.key=ca.crt
+  )
+fi
+
 HELM_NO_PLUGINS=1 helm upgrade --install nico-rest-infra \
   ./charts/cloud-infra \
   --namespace nico-rest \
   --create-namespace \
   --wait --timeout 10m \
-  --set-file "nico-rest-common.secrets.keycloakClientSecret.value=$keycloak_client_secret_file"
+  --set-file "nico-rest-common.secrets.keycloakClientSecret.value=$keycloak_client_secret_file" \
+  "${self_signed_flags[@]}"
 
 oc -n rhbk-operator wait --for=condition=Done \
   keycloakrealmimport/nico-realm --timeout=5m
 ```
 
-## Step 2 — Deploy NICo REST
+## Step 3 — Deploy NICo REST
 
 This installs the REST API, workflow workers, site manager, certificate
 manager, and the database migration Job.
 
-`cluster_domain` is looked up first so the REST API can be told Keycloak's
-externally-reachable URL (`keycloak-rhbk-operator.<cluster_domain>`) rather
-than an in-cluster service address — the REST API talks to Keycloak over
-that external route, not a Service DNS name. `--set-file
+The REST API is told Keycloak's externally-reachable URL
+(`keycloak-rhbk-operator.<cluster_domain>`, using `$cluster_domain` from
+Step 1) rather than an in-cluster service address — the REST API talks to
+Keycloak over that external route, not a Service DNS name. `--set-file
 nico-rest-api.caBundle` feeds in the cluster's own root CA (read directly
 from the `cert-manager` namespace) so the REST API trusts that route's
-certificate. The Keycloak client secret file from Step 1 is passed again,
-so this release authenticates as the same client Step 1 provisioned.
+certificate. The Keycloak client secret file from Step 2 is passed again,
+so this release authenticates as the same client Step 2 provisioned.
 
 ```bash
-cluster_domain=$(oc get ingresses.config.openshift.io cluster \
-  -o jsonpath='{.spec.domain}')
-
 HELM_NO_PLUGINS=1 helm upgrade --install nico-rest \
   ./components/infra-controller/helm/rest/nico-rest \
   --namespace nico-rest \
@@ -85,10 +113,10 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-rest \
 The values file already pins a compatible image tag, so don’t override it with
 `latest`.
 
-## Step 3 — Bootstrap cloud organization
+## Step 4 — Bootstrap cloud organization
 
-Step 1 created the `nico-bootstrap-cloud` Job already, suspended — it can't
-run until the REST API from Step 2 is actually up. Unsuspending it runs
+Step 2 created the `nico-bootstrap-cloud` Job already, suspended — it can't
+run until the REST API from Step 3 is actually up. Unsuspending it runs
 `scripts/bootstrap/cloud-bootstrap.py`, which performs these steps in
 order:
 

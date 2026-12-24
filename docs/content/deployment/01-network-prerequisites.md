@@ -44,9 +44,12 @@ splits configuration into:
   any other use on the fabric.
 - Reserve and hand off an ASN block for `pools.fnnAsn`, disjoint from
   the underlay's own ASNs and any upstream peering.
-- Configure the ToR as a BGP neighbor for MetalLB: accept a session at
-  `metallb.bgp.peerAddress`/`peerASN` from the cluster's
-  `metallb.bgp.localASN`.
+- Configure each ToR as a BGP neighbor for MetalLB: accept a session at
+  each entry in `metallb.bgp.peers` (`peerAddress`/`peerASN`) from the
+  cluster's `metallb.bgp.localASN`.
+- If `dpuPolicy: manage`: each DPU peers with the ToR as its own VTEP over
+  a separate eBGP session, independent of MetalLB's — reserve it a
+  distinct ASN range and configure the ToR to accept that session too.
 - If cross-VPC or external routing is needed (`fnn` block): agree the
   route-target asn:vni scheme with whoever owns the fabric's other VRFs.
 - Size the underlay MTU for VXLAN encapsulation overhead (~50 bytes) end
@@ -90,7 +93,9 @@ splits configuration into:
   whole cluster.
 - Configure DHCP relay on this VLAN's SVI, forwarding to `nico-dhcp`'s
   VIP with `giaddr` set — unless every BMC at the site will use `fixed`
-  addressing.
+  addressing. The matching `networks` entry's `prefix` must span this
+  VLAN's whole subnet, not a dynamic-allocation slice (Core matches on
+  `giaddr` falling inside `prefix`; use `reserveFirst` for static space).
 - For any BMC intended to use `fixed` addressing: set that static IP on
   the BMC's own NIC. NICo does not push configuration onto a BMC's
   network interface.
@@ -132,12 +137,23 @@ splits configuration into:
   single-switch-pair case above, if the management cluster's
   provisioning subinterface is itself L2-adjacent to the nodes (same
   broadcast domain) — there, broadcasts reach the VIP directly. Any
-  multi-rack or routed topology needs relay.
+  multi-rack or routed topology needs relay. As with the BMC network
+  above, each provisioning VLAN's `networks` entry needs a `prefix`
+  spanning its whole subnet, not just a dynamic sub-range.
 - Decide and reserve `metallb.vipPool` and the individual
   `metallb.vips` addresses (`api`, `pxe`, `dns`, `dhcp`, one per
   `nico-ntp` replica). Omit the `vips` block entirely on a cloud-backed
   cluster (e.g. ROSA), where the cloud provider's own LoadBalancer
   controller would otherwise conflict with MetalLB.
+- If the provisioning VLAN rides a secondary/dedicated NIC (`nodeNetwork`
+  set, rather than VIPs on the cluster's primary network): patch the
+  cluster to OVN-Kubernetes local-gateway mode before installing MetalLB. OVN-Kubernetes's default gateway mode routes external traffic through its own pipeline
+  rather than the host's kernel routing table, which breaks ARP/route
+  symmetry for a VIP bound to a non-primary interface. This is a
+  cluster-wide change with a brief (~30-60s) network disruption on every
+  node, and no other step in this guide applies it. Confirmed required in
+  practice — verify VIP reachability after site-infra install and apply it
+  if VIPs don't announce.
 
 **What NICo will do:**
 

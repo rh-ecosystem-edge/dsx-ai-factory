@@ -19,6 +19,17 @@ operands; those come later.
 | MetalLB | Hands out LoadBalancer IPs for NICo's provisioning services on bare-metal/on-prem clusters |
 | NMState | Declaratively configures node network interfaces, e.g. the provisioning VLAN subinterface |
 
+## Fetch chart dependencies
+
+The `cloud-infra` chart used in [Deploying cloud api layer](../10-cloud-api/)
+vendors Temporal as an external Helm dependency rather than bundling it.
+Fetch it once now, so that later step doesn't fail on a missing dependency:
+
+```bash
+helm repo add temporal https://go.temporal.io/helm-charts
+helm dependency build ./charts/cloud-infra
+```
+
 ## Install platform operators
 
 ```bash
