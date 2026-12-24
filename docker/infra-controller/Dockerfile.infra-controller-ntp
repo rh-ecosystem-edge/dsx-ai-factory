@@ -5,17 +5,28 @@
 # Reads NTP_SERVERS (comma-separated) and NTP_DIRECTIVES env vars and
 # generates /etc/chrony.conf at container start.
 # Build context: docker/infra-controller/ (this directory)
+#
+# Registration credentials are read from /activation-key/org and
+# /activation-key/activationkey (Konflux paths) when those files exist,
+# otherwise from the rhsm_org / rhsm_activationkey build secrets.
 
 FROM registry.access.redhat.com/ubi10/ubi-minimal:latest
 
 RUN --mount=type=secret,id=rhsm_org \
     --mount=type=secret,id=rhsm_activationkey \
-    microdnf install -y subscription-manager && \
     rm -f /etc/rhsm-host && \
+    microdnf install -y subscription-manager && \
+    if [ -f /activation-key/org ] && [ -f /activation-key/activationkey ]; then \
+        org="$(cat /activation-key/org)"; \
+        activationkey="$(cat /activation-key/activationkey)"; \
+    else \
+        org="$(cat /run/secrets/rhsm_org)"; \
+        activationkey="$(cat /run/secrets/rhsm_activationkey)"; \
+    fi && \
     trap 'subscription-manager unregister || true' EXIT && \
     subscription-manager register \
-      --org="$(cat /run/secrets/rhsm_org)" \
-      --activationkey="$(cat /run/secrets/rhsm_activationkey)" && \
+      --org="$org" \
+      --activationkey="$activationkey" && \
     microdnf install -y chrony && \
     microdnf clean all && \
     mkdir -p /run/chrony /var/lib/chrony && \
