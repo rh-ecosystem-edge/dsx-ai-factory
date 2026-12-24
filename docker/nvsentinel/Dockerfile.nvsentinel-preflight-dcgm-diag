@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Preflight DCGM Diagnostic — UBI builder, NVIDIA DCGM runtime kept.
+# Build context: components/nvsentinel/
+#
+# Only the build stage is UBI-ified. The runtime needs the DCGM Python
+# bindings bundled only in NVIDIA's own DCGM container — a real runtime
+# dependency, not a base-image choice. See NVSENTINEL-OCP-PLAN.md §2.
+
+ARG DCGM_VERSION="4.7.0-ubuntu24.04@sha256:42bdc58249e05e963ac16d4c1437de4e00a9b258ae55bfc478a2e0de216f42cd"
+ARG VERSION="0.1.0"
+ARG GIT_COMMIT="none"
+ARG BUILD_DATE="unknown"
+
+# ubi9, not ubi10: Red Hat hasn't published a UBI10 python image yet (see
+# Dockerfile.nvsentinel-file-server-cleanup for the registry check).
+FROM registry.access.redhat.com/ubi9/python-312:latest AS build
+
+ARG VERSION
+
+USER root
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install poetry==2.5.1 poetry-plugin-export==1.10.1
+
+ENV POETRY_NO_INTERACTION=1 \
+    POETRY_VIRTUALENVS_IN_PROJECT=1 \
+    POETRY_VIRTUALENVS_CREATE=1 \
+    POETRY_CACHE_DIR=/tmp/poetry_cache
+
+WORKDIR /app
+
+COPY preflight-checks/dcgm-diag/ .
+RUN poetry version $(echo "${VERSION}" | sed 's/^v//')
+RUN --mount=type=cache,target=/tmp/poetry_cache \
+    poetry build --format wheel
+RUN poetry export --format requirements.txt --output constraints.txt --without-hashes
+
+# Digest-pinned through the ARG value (tag@sha256), same as upstream's own
+# Dockerfile. The tag is a build-matrix parameter; update tag and digest
+# together by hand.
+FROM nvcr.io/nvidia/cloud-native/dcgm:${DCGM_VERSION} AS runtime
+
+LABEL name="nvsentinel-preflight-dcgm-diag" \
+      summary="NVSentinel Preflight DCGM Diagnostic" \
+      description="Preflight DCGM diagnostic check for NVSentinel" \
+      io.k8s.display-name="NVSentinel Preflight DCGM Diagnostic" \
+      io.k8s.description="Preflight DCGM diagnostic check for NVSentinel" \
+      com.redhat.component="nvsentinel-preflight-dcgm-diag"
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    echo 'Acquire::Retries "3";' > /etc/apt/apt.conf.d/80-retries && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        apt-transport-https \
+        ca-certificates \
+        python3-venv && \
+    python3 -m venv /opt/venv && \
+    rm -rf /var/lib/apt/lists/*
+
+ARG PYTHONPATH="/usr/share/datacenter-gpu-manager-4/bindings/python3"
+
+ENV PYTHONPATH=${PYTHONPATH} \
+    PATH="/opt/venv/bin:${PATH}" \
+    PYTHONUNBUFFERED=1
+
+COPY --from=build /app/dist/*.whl ./
+COPY --from=build /app/constraints.txt ./
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install ./nvsentinel_dcgm_diag*.whl --constraint constraints.txt
+
+# Bundle error mapping file (static release data, not runtime config)
+COPY distros/kubernetes/nvsentinel/charts/gpu-health-monitor/files/dcgmerrorsmapping.csv /etc/dcgm/dcgmerrorsmapping.csv
+
+RUN groupadd -r nvsentinel && useradd -r -g nvsentinel nvsentinel
+USER nvsentinel
+
+ENTRYPOINT ["python3", "-m", "dcgm_diag"]

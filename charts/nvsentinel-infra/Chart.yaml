@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: v2
+name: nvsentinel-infra
+description: >-
+  Red Hat OpenShift prerequisites for NVSentinel. Installs the certified
+  Percona Server for MongoDB operator through OLM, waits for its CRD, and
+  grants the privileged SCC to ServiceAccounts NVSentinel's host-access
+  daemonsets run as.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

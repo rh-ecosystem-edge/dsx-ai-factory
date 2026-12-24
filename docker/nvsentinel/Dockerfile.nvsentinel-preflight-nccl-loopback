@@ -1,0 +1,84 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel Preflight NCCL Loopback Check — UBI Go builder, NVIDIA PyTorch
+# runtime kept.
+# Build context: components/nvsentinel/
+#
+# Only the Go build stage is UBI-ified. The runtime compiles and runs
+# nccl-tests against the CUDA/NCCL toolchain bundled in the PyTorch NGC
+# image — a real runtime dependency, not a base-image choice. See
+# NVSENTINEL-OCP-PLAN.md §2.
+
+ARG NCCL_TESTS_VERSION=v2.21.1
+ARG VERSION="dev"
+ARG GIT_COMMIT="none"
+ARG BUILD_DATE="unknown"
+
+FROM registry.access.redhat.com/ubi10/go-toolset:latest AS go-builder
+USER root
+ENV CGO_ENABLED=0
+WORKDIR /go/src
+
+COPY commons/go.mod commons/go.sum ./commons/
+COPY data-models/go.mod data-models/go.sum ./data-models/
+COPY preflight-checks/nccl-loopback/go.mod preflight-checks/nccl-loopback/go.sum ./preflight-checks/nccl-loopback/
+
+WORKDIR /go/src/preflight-checks/nccl-loopback
+
+# Retry go mod download, because proxy.golang.org can close the connection.
+RUN --mount=type=cache,target=/go/pkg/mod \
+    for attempt in 1 2 3; do \
+      go mod download && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep $((attempt * 10)); \
+    done
+
+COPY preflight-checks/nccl-loopback/ .
+COPY commons/ ../../commons/
+COPY data-models/ ../../data-models/
+
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go build -trimpath \
+    -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${GIT_COMMIT} -X main.date=${BUILD_DATE}" \
+    -o nccl-loopback-check \
+    .
+
+# Digest-pinned, same as upstream's own Dockerfile.
+FROM nvcr.io/nvidia/pytorch:26.11-py3@sha256:0d31ce7e80cda1b1f07357004530a2f41d6754a6ddae28af508134c63c59fe0b AS runtime
+
+LABEL name="nvsentinel-preflight-nccl-loopback" \
+      summary="NVSentinel Preflight NCCL Loopback Check" \
+      description="Single-node NCCL loopback bandwidth preflight check for NVSentinel" \
+      io.k8s.display-name="NVSentinel Preflight NCCL Loopback Check" \
+      io.k8s.description="Single-node NCCL loopback bandwidth preflight check for NVSentinel" \
+      com.redhat.component="nvsentinel-preflight-nccl-loopback"
+
+ARG NCCL_TESTS_VERSION
+
+RUN rm -f /usr/local/bin/uv /usr/local/bin/uvx
+
+# Build nccl-tests from source, using NCCL bundled with the PyTorch image
+# for version compatibility.
+RUN git clone -b ${NCCL_TESTS_VERSION} https://github.com/NVIDIA/nccl-tests.git /opt/nccl-tests \
+    && cd /opt/nccl-tests \
+    && make -j$(nproc) \
+        CUDA_HOME=/usr/local/cuda \
+        NVCC_GENCODE="-gencode=arch=compute_80,code=sm_80 \
+                      -gencode=arch=compute_89,code=sm_89 \
+                      -gencode=arch=compute_90,code=sm_90 \
+                      -gencode=arch=compute_100,code=sm_100 \
+                      -gencode=arch=compute_120,code=sm_120"
+
+WORKDIR /app
+
+COPY --from=go-builder /go/src/preflight-checks/nccl-loopback/nccl-loopback-check .
+
+ENV NCCL_TEST_BINARY_PATH=/opt/nccl-tests/build/all_reduce_perf \
+    BW_THRESHOLD_GBPS=150 \
+    TEST_SIZE_MB=256
+
+# Running as root because NCCL tests require GPU device access (preserved
+# from upstream — not a Red Hat-specific choice).
+
+ENTRYPOINT ["/app/nccl-loopback-check"]

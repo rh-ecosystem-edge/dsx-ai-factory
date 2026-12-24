@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+# NVSentinel NVCRE Certification Monitor — UBI-based image for NVSentinel's nvcre-certification-monitor
+# module (ko-built upstream; this Dockerfile replaces that build path).
+# Build context: components/nvsentinel/ (submodule root — required: nvcre-certification-monitor
+# depends on sibling modules under local 'replace' directives in its go.mod).
+# Upstream build recipe: .ko.yaml (id: nvcre-certification-monitor)
+
+ARG VERSION="dev"
+ARG GIT_COMMIT="none"
+ARG BUILD_DATE="unknown"
+
+FROM registry.access.redhat.com/ubi10/go-toolset:latest AS builder
+USER root
+ENV CGO_ENABLED=0
+WORKDIR /workspace
+
+# go.mod/go.sum first for layer caching, then full source — same pattern
+# upstream's own Dockerfiles use for cross-module Go builds (see
+# metadata-collector/Dockerfile, health-monitors/syslog-health-monitor/Dockerfile).
+COPY health-monitors/nvcre-certification-monitor/go.mod health-monitors/nvcre-certification-monitor/go.sum ./health-monitors/nvcre-certification-monitor/
+COPY commons/go.mod commons/go.sum ./commons/
+COPY data-models/go.mod data-models/go.sum ./data-models/
+
+WORKDIR /workspace/health-monitors/nvcre-certification-monitor
+# Retry go mod download, because proxy.golang.org can close the connection.
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    for attempt in 1 2 3; do \
+      go mod download && break; \
+      [ "$attempt" -lt 3 ] || exit 1; \
+      sleep $((attempt * 10)); \
+    done
+
+WORKDIR /workspace
+COPY health-monitors/nvcre-certification-monitor/ health-monitors/nvcre-certification-monitor/
+COPY commons/ commons/
+COPY data-models/ data-models/
+
+ARG VERSION
+ARG GIT_COMMIT
+ARG BUILD_DATE
+WORKDIR /workspace/health-monitors/nvcre-certification-monitor
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath \
+        -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${GIT_COMMIT} -X main.date=${BUILD_DATE}" \
+        -o /app/nvcre-certification-monitor \
+        .
+
+FROM registry.access.redhat.com/ubi10/ubi-micro:latest
+
+LABEL name="nvsentinel-nvcre-certification-monitor" \
+      summary="NVSentinel NVCRE Certification Monitor" \
+      description="NVCRE certification monitor publishing health events for nodes that fail Cluster Readiness Engine certifications" \
+      io.k8s.display-name="NVSentinel NVCRE Certification Monitor" \
+      io.k8s.description="NVCRE certification monitor publishing health events for nodes that fail Cluster Readiness Engine certifications" \
+      com.redhat.component="nvsentinel-nvcre-certification-monitor"
+
+COPY --from=builder /app/nvcre-certification-monitor /app/nvcre-certification-monitor
+
+# ubi-micro has no shell/useradd; a bare numeric UID needs no /etc/passwd
+# entry for a static binary that doesn't do username lookups.
+USER 65532
+
+ENTRYPOINT ["/app/nvcre-certification-monitor"]

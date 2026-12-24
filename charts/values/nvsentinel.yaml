@@ -1,0 +1,275 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# =============================================================================
+# Values override for upstream NVSentinel chart
+# Deployed in the nvsentinel namespace, on the OpenShift workload cluster
+# NICo provisions (not the management cluster).
+#
+# Installed from components/nvsentinel/distros/kubernetes/nvsentinel (pinned
+# submodule tag v1.37.0), or its published OCI artifact once one exists.
+# Pair with charts/nvsentinel-infra/ (installed first, or alongside) for the
+# OpenShift SCC binding the daemonsets below need.
+# =============================================================================
+
+global:
+  # Pinned to the v1.37.0 release tag. Upstream's own default
+  # (global.image.tag: "main") is a moving floating tag, and
+  # gpu-health-monitor's dcgm-4.x daemonset appends a literal "-dcgm-4.x" to
+  # whatever this resolves to. Confirmed from nvsentinel's own release.yml:
+  # on a tag push, the published image tag is the git tag verbatim (no
+  # sanitization needed for a plain "vX.Y.Z" tag). Still worth confirming
+  # both ghcr.io/nvidia/nvsentinel/<image>:v1.37.0 and its "-dcgm-4.x"
+  # variant actually exist before the first install.
+  image:
+    tag: v1.37.0
+
+  # OpenShift SELinux type for pods needing host-path access (platform
+  # connector socket, NIC monitor state dirs, audit log dir). Paired with the
+  # SCC binding in charts/nvsentinel-infra/.
+  seLinuxOptions:
+    type: spc_t
+
+  # Upstream's default DCGM service endpoint
+  # (nvidia-dcgm-dra.gpu-operator.svc,nvidia-dcgm.gpu-operator.svc) assumes
+  # the vanilla-Kubernetes GPU Operator Helm chart's namespace. Red Hat's OLM
+  # package (gpu-operator-certified) installs into nvidia-gpu-operator
+  # instead — see docs/content/deployment/03-openshift.md. Verify the actual
+  # service name/port on the target cluster; this can't be confirmed from
+  # the chart alone.
+  dcgm:
+    service:
+      endpoint: "nvidia-dcgm-dra.nvidia-gpu-operator.svc,nvidia-dcgm.nvidia-gpu-operator.svc"
+
+  # Backs health-event storage. Required even with fault-quarantine/
+  # node-drainer left at their upstream default (disabled) below — telemetry
+  # still needs somewhere to persist events. See nvsentinel-sno.yaml and
+  # docs/content/deployment/05-nvsentinel.md for when to turn quarantine/
+  # draining on.
+  mongodbStore:
+    enabled: true
+
+  # global.faultQuarantine.enabled / global.nodeDrainer.enabled intentionally
+  # left at upstream's default (false) here: cordon/drain should be a
+  # separate, later, operator-performed step with a recovery procedure, not
+  # part of the initial deploy. See docs/content/deployment/05-nvsentinel.md.
+
+# GPU driver is installed by the GPU Operator on the OpenShift workload
+# cluster, not by NVSentinel's labeler. Skips labeler's own driver-install
+# wait — verify actual driver readiness on the cluster rather than trusting
+# this flag blindly.
+labeler:
+  assumeDriverInstalled: true
+  image:
+    repository: quay.io/rh-ee-skapon/nvsentinel-labeler
+  nvidiaLabeler:
+    image:
+      repository: quay.io/rh-ee-skapon/nvsentinel-nvidia-labeler
+
+# =============================================================================
+# Our own built images (step 4 of NVSENTINEL-OCP-PLAN.md's suggested order of
+# work) — swaps every one of the 29 images from upstream's
+# ghcr.io/nvidia/nvsentinel/* to ours, built in docker/nvsentinel/ and
+# published by release.yml's publish-nvsentinel job. Tag stays global.image.tag
+# (v1.37.0, set above) — that's exactly what publish-nvsentinel tags these
+# with (its component_version() does `git describe` on the pinned submodule,
+# which resolves to v1.37.0 since there are no patches). Only .repository is
+# overridden per image below; .tag is left unset so it keeps falling back to
+# global.image.tag.
+#
+# Each image's values path was found by reading the actual chart templates,
+# not assumed — most are a single <chart>.image.repository key, but a few are
+# nested sub-images within another chart (noted inline below).
+# =============================================================================
+
+csp-health-monitor:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-csp-health-monitor
+  # maintenance-notifier is a sub-image of csp-health-monitor, confusingly
+  # keyed under quarantineTriggerEngine (confirmed: container name
+  # "maintenance-notifier", charts/csp-health-monitor/templates/deployment.yaml:198).
+  quarantineTriggerEngine:
+    image:
+      repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-maintenance-notifier
+
+event-exporter:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-event-exporter
+
+fault-quarantine:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-fault-quarantine
+
+fault-remediation:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-fault-remediation
+  # log-collector is a sub-image of fault-remediation (its log-collection Job).
+  logCollector:
+    image:
+      repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-log-collector
+
+gpu-health-monitor:
+  image:
+    repository: quay.io/rh-ee-skapon/nvsentinel-gpu-health-monitor
+
+health-events-analyzer:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-health-events-analyzer
+
+janitor:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-janitor
+  # gpu-reset is a sub-image of janitor's GPU reset controller, launched as a
+  # Job (charts/janitor/templates/configmap.yaml:139 ->
+  # .Values.config.controllers.gpuReset.resetJob.image.repository).
+  config:
+    controllers:
+      gpuReset:
+        resetJob:
+          image:
+            repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-gpu-reset
+
+janitor-provider:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-janitor-provider
+
+kubernetes-object-monitor:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-kubernetes-object-monitor
+
+lifecycle-manager:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-lifecycle-manager
+
+metadata-collector:
+  image:
+    repository: quay.io/rh-ee-skapon/nvsentinel-metadata-collector
+  # pod-device-mapper is a sub-image of metadata-collector, keyed under
+  # podMapper (charts/metadata-collector/templates/pod-device-mapper-daemonset.yaml:24).
+  podMapper:
+    image:
+      repository: quay.io/rh-ee-skapon/nvsentinel-pod-device-mapper
+
+nic-health-monitor:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-nic-health-monitor
+
+node-drainer:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-node-drainer
+
+nvcre-certification-monitor:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-nvcre-certification-monitor
+
+nvhv-health-monitor:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-nvhv-health-monitor
+
+# platform-connectors lives in the root chart's own values (not a subchart),
+# referenced as platformConnector (singular) by templates/daemonset.yaml and
+# templates/platform-connector-deployment-deployment.yaml.
+platformConnector:
+  image:
+    repository: quay.io/rh-ee-skapon/nvsentinel-platform-connectors
+
+slurm-drain-monitor:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-slurm-drain-monitor
+
+syslog-health-monitor:
+  image:
+    repository: quay.io/rh-ee-skapon/nvsentinel-syslog-health-monitor
+
+# preflight: the main image is a clean single-key override, but its 3 preflight
+# check sub-images (preflight-dcgm-diag/nccl-loopback/nccl-allreduce) are Helm
+# list items under initContainers (charts/preflight/values.yaml:153-246).
+# Helm overrides REPLACE lists wholesale rather than merging by index, so the
+# only way to change just these 3 images' .repository is to re-declare the
+# entire initContainers list here, verbatim, with only the repository lines
+# changed. This is fragile: any future upstream change to this list's other
+# fields (env vars, volumeMounts, inheritUserEnv flags) in a submodule bump
+# will be silently dropped by this override until someone re-syncs it by
+# hand. Flagging this clearly rather than leaving it as a silent trap.
+preflight:
+  image:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-preflight
+  initContainers:
+    - name: preflight-dcgm-diag
+      inheritUserEnv: true
+      inheritUserVolumeMounts: true
+      image:
+        repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-preflight-dcgm-diag
+        tag: ""
+      env:
+        - name: DCGM_HOSTENGINE_ADDR
+          value: "nvidia-dcgm-dra.gpu-operator.svc:5555,nvidia-dcgm.gpu-operator.svc:5555"
+        - name: DCGM_DIAG_LEVEL
+          value: "2"
+        - name: DCGM_DIAG_STATUS_RETRY_MAX_ATTEMPTS
+          value: "10"
+        - name: DCGM_DIAG_STATUS_RETRY_INTERVAL_SECONDS
+          value: "10"
+      volumeMounts:
+        - name: nvsentinel-socket
+          mountPath: /var/run
+    - name: preflight-nccl-loopback
+      inheritUserEnv: true
+      inheritUserVolumeMounts: true
+      image:
+        repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-preflight-nccl-loopback
+        tag: ""
+      env:
+        - name: BW_THRESHOLD_GBPS
+          value: "150"
+        - name: TEST_SIZE_MB
+          value: "256"
+      volumeMounts:
+        - name: nvsentinel-socket
+          mountPath: /var/run
+    - name: preflight-nccl-allreduce
+      inheritUserEnv: true
+      inheritUserVolumeMounts: true
+      image:
+        repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-preflight-nccl-allreduce
+        tag: ""
+      securityContext:
+        capabilities:
+          add: ["IPC_LOCK"]
+      env:
+        - name: BW_THRESHOLD_GBPS
+          value: "100"
+        - name: MESSAGE_SIZES
+          value: "4G"
+        - name: NCCL_DEBUG
+          value: "INFO"
+        - name: NCCL_DEBUG_SUBSYS
+          value: "INIT,NET"
+      volumeMounts:
+        - name: nvsentinel-socket
+          mountPath: /var/run
+
+# file-server-cleanup is a sub-image of incluster-file-server (disabled by
+# default), keyed under cleanupMetrics
+# (charts/incluster-file-server/values.yaml:68-70). The chart's own main
+# image, initImage, and metrics.image are third-party (bitnamilegacy/nginx,
+# busybox, a Prometheus nginx-log exporter) — not ours to repoint.
+incluster-file-server:
+  cleanupMetrics:
+    image:
+      repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nvsentinel-file-server-cleanup
+
+mongodb-store:
+  useBitnami: false
+  usePerconaOperator: true
+  # The certified Percona operator is installed separately through OLM by the
+  # nvsentinel-infra chart, in this release namespace, before NVSentinel.
+  bundlePerconaOperator: false
+  psmdb-db:
+    # Passes straight into the Percona CR
+    # (charts/mongodb-store/charts/psmdb-db/templates/cluster.yaml), already
+    # wired upstream for OpenShift SCC/security-context compatibility.
+    platform: openshift
+    # Upstream's own defaults for the mongod/backup/logcollector/operator
+    # images are real, pullable docker.io/percona/* references — left as-is
+    # for the first deploy. Revisit only if/when we decide to mirror them.

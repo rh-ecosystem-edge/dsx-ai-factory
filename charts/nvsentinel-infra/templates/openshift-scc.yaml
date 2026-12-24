@@ -1,0 +1,49 @@
+{{/*
+SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+
+Grants the built-in "privileged" SCC to the specific ServiceAccounts that
+NVSentinel's host-access daemonsets run as (not the whole namespace via the
+system:serviceaccounts:<namespace> group — that would hand "privileged" to
+every current and future ServiceAccount in the release namespace).
+
+These five daemonsets need spc_t / host-path access (see
+NVSENTINEL-OCP-PLAN.md, "Already solved upstream" #2) and their
+ServiceAccounts, confirmed by rendering the chart:
+  - templates/daemonset.yaml                              -> platform-connectors
+  - charts/metadata-collector/.../pod-device-mapper-ds.yaml -> metadata-collector
+  - charts/gpu-health-monitor/templates/daemonset-dcgm-4.x.yaml -> (none set)
+  - charts/syslog-health-monitor/templates/daemonset-regular.yaml -> (none set)
+  - charts/syslog-health-monitor/templates/daemonset-kata.yaml    -> (none set)
+
+The last three don't set serviceAccountName at all upstream, so they run as
+the release namespace's "default" ServiceAccount — that's an upstream
+chart decision, not ours, and not something we patch. Binding "default" here
+is still narrower than a namespace-wide group grant, but note it does mean
+any other pod that also happens to run under "default" in this namespace
+picks up "privileged" too.
+
+Install this chart into the *same namespace* as the nvsentinel release
+(see the deploy-nvsentinel-infra / deploy-nvsentinel Makefile targets),
+before or alongside it, so the SCC is present when these pods are created.
+*/}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nvsentinel-privileged-scc
+  labels:
+    {{- include "nvsentinel-infra.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:openshift:scc:privileged
+subjects:
+  - kind: ServiceAccount
+    name: platform-connectors
+    namespace: {{ .Release.Namespace }}
+  - kind: ServiceAccount
+    name: metadata-collector
+    namespace: {{ .Release.Namespace }}
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ .Release.Namespace }}

@@ -1,0 +1,136 @@
+{{/*
+SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+*/}}
+
+{{- if .Values.perconaOperator.enabled }}
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: {{ .Release.Namespace }}-percona
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nvsentinel-infra.labels" . | nindent 4 }}
+spec:
+  targetNamespaces:
+    - {{ .Release.Namespace }}
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: {{ .Values.perconaOperator.package }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nvsentinel-infra.labels" . | nindent 4 }}
+spec:
+  name: {{ .Values.perconaOperator.package }}
+  channel: {{ .Values.perconaOperator.channel }}
+  source: {{ .Values.perconaOperator.source }}
+  sourceNamespace: {{ .Values.perconaOperator.sourceNamespace }}
+  installPlanApproval: {{ .Values.perconaOperator.installPlanApproval }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-wait-percona
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nvsentinel-infra.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "-25"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-wait-percona
+  labels:
+    {{- include "nvsentinel-infra.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "-25"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+rules:
+  - apiGroups:
+      - apiextensions.k8s.io
+    resources:
+      - customresourcedefinitions
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - operators.coreos.com
+    resources:
+      - clusterserviceversions
+      - subscriptions
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-wait-percona
+  labels:
+    {{- include "nvsentinel-infra.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "-25"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-wait-percona
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-wait-percona
+    namespace: {{ .Release.Namespace }}
+---
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-wait-percona
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nvsentinel-infra.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "-20"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 60
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ .Release.Name }}-wait-percona
+      containers:
+        - name: wait
+          image: {{ include "nvsentinel-infra.ocpCliImage" . | quote }}
+          env:
+            - name: PACKAGE
+              value: {{ .Values.perconaOperator.package | quote }}
+            - name: NAMESPACE
+              value: {{ .Release.Namespace | quote }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for Percona operator ClusterServiceVersion..."
+              CSV_NAME=""
+              until [ -n "$CSV_NAME" ]; do
+                CSV_NAME=$(oc get clusterserviceversions.operators.coreos.com -n "$NAMESPACE" -o custom-columns=NAME:.metadata.name --no-headers 2>/dev/null | grep "^${PACKAGE}\." | head -n 1)
+                [ -n "$CSV_NAME" ] || sleep 5
+              done
+              oc wait --for=jsonpath='{.status.phase}'=Succeeded clusterserviceversions.operators.coreos.com/"$CSV_NAME" -n "$NAMESPACE" --timeout=540s
+              echo "Waiting for PerconaServerMongoDB CRD..."
+              until oc get customresourcedefinitions.apiextensions.k8s.io perconaservermongodbs.psmdb.percona.com > /dev/null 2>&1; do
+                sleep 5
+              done
+              oc wait --for=condition=Established customresourcedefinitions.apiextensions.k8s.io perconaservermongodbs.psmdb.percona.com --timeout=120s
+              echo "Percona operator and PerconaServerMongoDB CRD ready"
+{{- end }}

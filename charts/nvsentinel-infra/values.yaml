@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# OpenShift CLI image used by the post-install readiness hook. When empty,
+# the chart discovers the cluster version and uses
+# quay.io/openshift/origin-cli:<major>.<minor>. Set it explicitly for
+# air-gapped clusters or to pin a digest.
+ocpCliImage: ""
+
+# The certified Percona operator must run in the NVSentinel release namespace.
+# The mongodb-store network policy only exposes MongoDB on port 27017 to that
+# namespace, so a cluster-wide OperatorHub install cannot reach the replica set.
+perconaOperator:
+  enabled: true
+  package: percona-server-mongodb-operator-certified
+  channel: stable
+  source: certified-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic
