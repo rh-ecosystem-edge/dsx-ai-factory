@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Remove IPC_LOCK (not allowed by OpenShift restricted-v2 SCC). Ported
+# from ncp-dsx-nico-deploy's
+# helm/kustomize/nico-core/patches/fix-ssh-console-security-context.yaml.
+#
+# replicas: 0 — deliberately kept down on LaunchPad (see
+# launchpad/LAUNCHPAD-DEPLOYMENT.md's "helm upgrade --reuse-values resets
+# manually-scaled-to-zero components" section). Pinning it here instead of
+# relying on out-of-band `oc scale` so it survives any future upgrade.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nico-ssh-console-rs
+spec:
+  replicas: 0
+  template:
+    spec:
+      containers:
+        - name: ssh-console-rs
+          securityContext:
+            capabilities:
+              add: []

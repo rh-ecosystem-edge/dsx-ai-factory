@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# OpenShift SCC compliance patches for nico-core, ported from
+# ncp-dsx-nico-deploy's helm/kustomize/nico-core/kustomization.yaml. Pass
+# this directory to the helm post-renderer via --post-renderer-args, e.g.:
+#
+#   helm upgrade nico-core components/infra-controller/helm -n nico-system \
+#     --post-renderer kustomize-post-renderer \
+#     --post-renderer-args "$(pwd)/kustomize/nico-core" ...
+#
+# Only ports the subset actually needed on LaunchPad (nico-dhcp isn't
+# included — its pods create fine here as-is; see
+# launchpad/LAUNCHPAD-DEPLOYMENT.md's SCC admission section for why these
+# are needed at all).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - all.yaml
+
+patches:
+  - path: patches/fix-core-security-context.yaml
+    target:
+      kind: Deployment
+      name: nico-api
+  - path: patches/fix-dns-security-context.yaml
+    target:
+      kind: StatefulSet
+      name: nico-dns
+  - path: patches/fix-pxe-security-context.yaml
+    target:
+      kind: Deployment
+      name: nico-pxe
+  - path: patches/fix-hardware-health-security-context.yaml
+    target:
+      kind: Deployment
+      name: nico-hardware-health
+  - path: patches/fix-ssh-console-security-context.yaml
+    target:
+      kind: Deployment
+      name: nico-ssh-console-rs
+  - path: patches/fix-dsx-exchange-consumer-security-context.yaml
+    target:
+      kind: Deployment
+      name: nico-dsx-exchange-consumer
