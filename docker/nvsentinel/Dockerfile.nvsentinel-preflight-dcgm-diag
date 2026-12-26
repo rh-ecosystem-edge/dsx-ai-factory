@@ -8,7 +8,7 @@
 # bindings bundled only in NVIDIA's own DCGM container — a real runtime
 # dependency, not a base-image choice. See NVSENTINEL-OCP-PLAN.md §2.
 
-ARG DCGM_VERSION="4.7.0-ubuntu24.04@sha256:42bdc58249e05e963ac16d4c1437de4e00a9b258ae55bfc478a2e0de216f42cd"
+ARG DCGM_VERSION="4.8.0-ubuntu24.04@sha256:1bc401768b79d7e70a8c42bd5d33bd74031b35b4b00ccc9d200545cfca9dd71d"
 ARG VERSION="0.1.0"
 ARG GIT_COMMIT="none"
 ARG BUILD_DATE="unknown"
