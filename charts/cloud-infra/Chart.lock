@@ -1,6 +1,6 @@
 dependencies:
 - name: temporal
   repository: https://go.temporal.io/helm-charts
-  version: 1.2.0
-digest: sha256:e4aeb4a80155f4236e325be6d51392c89f9128deae7bde489b2f853a2abf8929
-generated: "2026-10-15T15:01:31.084869666+02:00"
+  version: 1.10.0
+digest: sha256:8f1b39c7b23ce082dc0722f2511632ead68853749166ef805525b0a263007f00
+generated: "2026-12-26T00:08:14.194803895Z"
