@@ -31,6 +31,41 @@ NICo-integration mode in the first place.
 
 ---
 
+## Stage 0.5 — Required fixes: what to merge before you start
+
+The deployment below was validated against pre-fix components plus
+hand-applied fixes; since then every fix has been turned into a PR. If your
+checkout does not already contain them, merge or cherry-pick these first —
+each row is "without this fix, you hit this failure":
+
+| Fix | Lives in | What breaks without it |
+|-----|----------|------------------------|
+| [infra-controller #10819](https://github.com/dsx-ai-factory/infra-controller/pull/10819) (upstream) / fork `next` PRs #4+#7 | BF3 zero-trust DPUFlavor: drops `HIDE_PORT2_PF`/`NUM_OF_PF` (single-port collapse), keeps the **required** OVS restart between the key writes and the first DPDK port, bounded-wait bridge deletions | Second DPU port dead; `hw-offload` silently off while the DPU still reaches Ready; `DPUAgentNotStarted` hang |
+| [infra-controller #10820](https://github.com/dsx-ai-factory/infra-controller/pull/10820) (upstream) / fork PR #6 | `setup.sh`: derives a DNS-name API VIP the DPF controller accepts + pins the BFB-registry NodePort (`https://<nodeIP>:31913`) | DPF provisioning controller CrashLoopBackOff on DNS VIPs; dpu-agent TLS bootstrap fails on bare-IP VIPs |
+| [infra-controller #8183](https://github.com/dsx-ai-factory/infra-controller/pull/8183) (upstream) | Reuse an externally installed DPF platform (mybrhbn NAD automation, no second platform install) | NICo fights the external platform; HBN NAD never created |
+| [infra-controller #8798](https://github.com/dsx-ai-factory/infra-controller/pull/8798) (upstream) / fork PR #3 | dpu-agent: hosted-OpenShift networking (node DNS resolution) + optional LLDP sidecar | DPU agent can't resolve cluster services on the hosted cluster |
+| [dsx-ai-factory #20](https://github.com/rh-ecosystem-edge/dsx-ai-factory/pull/20) (this PR) | Per-service MetalLB VIPs + DPF MetalLB reuse + this launchpad doc set + `deploy.env.example` | No reachable NICo service VIPs on the provisioning network |
+| [dsx-ai-factory #22](https://github.com/rh-ecosystem-edge/dsx-ai-factory/pull/22) | `deploy-all-site` installs `nico-flow` | `deploy-all-site` silently skips nico-flow; undeploy references a release that was never created |
+| [dsx-ai-factory #21](https://github.com/rh-ecosystem-edge/dsx-ai-factory/pull/21) | RHEL10 scout network script uses NetworkManager | Scout discovery fails on the RHEL10 OSS image (networkd tooling absent) |
+| [dsx-ai-factory #93](https://github.com/rh-ecosystem-edge/dsx-ai-factory/pull/93) | kustomize post-renderer temp dir under `$HOME` | `kustomize build` fails with "unable to find kustomization.yaml" on snap-confined hosts |
+
+Notes:
+
+- **NICo Core image**: the `next` branch of the
+  [rh-ecosystem-edge/infra-controller fork](https://github.com/rh-ecosystem-edge/infra-controller)
+  with PRs #4, #6, #7 is the corrected flavor source. Build `nico-core`
+  from that head and pass `IMAGE_TAG` explicitly — the chart otherwise
+  falls back to the stale `v0.0.1` placeholder (see
+  `LAUNCHPAD-DEPLOYMENT.md`'s Core-image section).
+- **DPF versions**: everything here targets DPF **v30.0.0 GA**, OpenShift
+  **4.22**, BlueField-3. The OVS-restart requirement is v30-specific (the
+  dpu-agent runs the flavor script directly; no `dpf-ovs.service`).
+- Upstream PRs are NVIDIA's merge queue (dsx-ai-factory/infra-controller);
+  the rh-ecosystem-edge PRs are the Red Hat midstream backports of the same
+  fixes and can be merged independently of upstream.
+
+---
+
 ## Stage 1 — DPF platform bootstrap (automated, `openshift-dpf`)
 
 This is **NVIDIA's documented deployment sequence** for NICo-integration
