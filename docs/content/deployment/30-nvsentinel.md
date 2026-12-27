@@ -1,6 +1,6 @@
 ---
 title: "Deploying NVSentinel"
-weight: 8
+weight: 30
 ---
 
 NVSentinel monitors GPU and NIC health on the AI Factory compute nodes and
