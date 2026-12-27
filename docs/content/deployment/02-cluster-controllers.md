@@ -47,4 +47,4 @@ oc wait --for=condition=Ready \
 
 ## Next steps
 
-Proceed to [Deploying cloud api layer](../03-cloud-api/).
+Proceed to [Deploying cloud api layer](../10-cloud-api/).

@@ -33,14 +33,14 @@ Verify these before starting the first chapter:
 
 **Management cluster deployment** — run these in order:
 
-1. [Network prerequisites](../01-network-prerequisites/) — configure the
-   ToR switch VLANs/SVIs, DHCP relay, and the management cluster's
-   provisioning subinterface, before installing anything.
-2. [Deploying Cluster Controllers](../02-cluster-conrollers/) — install the
+1. [Network prerequisites](../01-network-prerequisites/) — prepare the
+   flat management/provisioning network and reserve the DPU/EVPN data-plane
+   resources before installing anything.
+2. [Deploying Cluster Controllers](../02-cluster-controllers/) — install the
    platform operators (cert-manager, Crunchy PostgreSQL, RHBK Keycloak,
    External Secrets, MetalLB, NMState) and the shared certificate issuer
    every later release depends on.
-3. [Deploying cloud api layer](../03-cloud-api/) — stand up the cloud
+3. [Deploying cloud api layer](../10-cloud-api/) — stand up the cloud
    tier's backing services (PostgreSQL, Keycloak, Temporal) and the NICo
    REST API, then bootstrap the organization.
 4. [Deploying site infrastructure](../11-site-infra/) — generate this
@@ -53,8 +53,8 @@ Verify these before starting the first chapter:
 Once the management cluster is fully operational, provision AI Factory
 compute nodes:
 
-- [Deploying RHEL](../21-rhel/) — NICo drives a registered bare-metal node
+- [Deploying RHEL](../20-rhel/) — NICo drives a registered bare-metal node
   from power-on through hardware validation to a running RHEL install.
-- [Deploying OpenShift](../22-openshift/) — NICo installs RHCOS and
+- [Deploying OpenShift](../21-openshift/) — NICo installs RHCOS and
   delivers the worker ignition from an existing OpenShift workload
   cluster, turning bare-metal nodes into OpenShift workers.

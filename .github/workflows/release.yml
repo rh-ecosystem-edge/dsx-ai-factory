@@ -139,6 +139,10 @@ jobs:
             dockerfile: docker/infra-controller/Dockerfile.infra-controller-ntp
             context: docker/infra-controller/
             rhsm: true
+          - name: nico-bootstrap
+            dockerfile: docker/bootstrap/Dockerfile
+            context: .
+            rhsm: false
 
     steps:
       - name: Checkout

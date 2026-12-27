@@ -20,11 +20,10 @@ PostgreSQL cluster.
 ## Site values
 
 Before installing anything, describe this site as data: its networks,
-IP/VNI pools, and MetalLB/BGP peering, in a single input file. Edit every
-value marked `EDIT` for your site — domain, the `admin` network (required
-even as a dummy prefix if you have no real admin network), optional
-`bmc`/`inband` networks, the resource pools, and the MetalLB VIP pool and
-BGP peering parameters.
+IP/VNI pools, and MetalLB L2 VIPs, in a single input file. Edit every value
+marked `EDIT` for your site — domain, the `admin` network (required even as
+a dummy prefix if you have no real admin network), optional `bmc`/`inband`
+networks, the resource pools, and the MetalLB VIP pool.
 
 Save this file as `site-core-definitions.yaml`:
 
@@ -33,7 +32,11 @@ Save this file as `site-core-definitions.yaml`:
 schemaVersion: 1
 
 domain: nico.local                 # EDIT: this site's DNS domain
-dpuPolicy: ignore                  # EDIT: "ignore" (no DPUs) or "manage" (real DPUs)
+dpuPolicy: manage                  # EDIT: "manage" if this site will ever use DPUs — it's
+                                    # just a default for hosts added later, safe to set before
+                                    # any DPU is attached. "ignore" only for sites that never will.
+# datacenterAsn: 65000              # EDIT: fabric-wide ASN forming native route-targets
+#                                    # (<datacenterAsn>:<vni>); Core defaults to 11414 if omitted
 # fabricPrefixes:                  # EDIT: uncomment for FNN — tenant VPC prefixes only,
 #   - 203.0.113.0/24               # never the admin or underlay networks below
 #   - 198.51.100.0/24
@@ -102,25 +105,6 @@ metallb:
     dns: 192.168.100.7             # EDIT: used as nico-dhcp's nameservers
     dhcp: 192.168.100.8            # EDIT
     ntp: [192.168.100.9, 192.168.100.10, 192.168.100.11]  # EDIT: one per nico-ntp pod (3 by default)
-  bgp:
-    localASN: 65000                # EDIT: this cluster's ASN
-    peers:                         # EDIT: one entry per ToR switch peering with MetalLB
-      - name: tor-1                # EDIT: optional; defaults to tor-1, tor-2, ...
-        peerASN: 65001             # EDIT: ToR/fabric ASN
-        peerAddress: 192.168.1.1   # EDIT: ToR/fabric peering address
-      - name: tor-2
-        peerASN: 65001
-        peerAddress: 192.168.1.2
-  # nodeNetwork:                   # EDIT: uncomment if using a dedicated provisioning NIC
-  #   interface: ens1f0             # single NIC name, or the bond name if type: bond
-  #   type: ethernet                # ethernet | bond
-  #   address: 10.0.2.5
-  #   prefixLength: 24
-  #   bond:                         # only read when type: bond
-  #     mode: 802.3ad
-  #     members: [ens1f0, ens1f1]
-  #     lacpRate: fast
-  #     miimon: 100
 ```
 
 Render that file into the per-site Helm values the rest of this page
@@ -137,21 +121,8 @@ mkdir -p charts/values/generated
 podman run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/site-core-definitions.yaml:/in/site-core-definitions.yaml:ro,Z" \
   -v "$PWD/charts/values/generated:/out:Z" \
-  quay.io/rh-ee-skapon/nico-bootstrap@sha256:dd61721c04ca78c420c750d6872775f64725e3cd4be6efae2d648da585e6ab7d \
+  ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nico-bootstrap:latest \
   generate-site-values.py --in /in/site-core-definitions.yaml --out /out
-```
-
-## Configure OVN gateway mode if needed
-
-If VIPs use a dedicated `nodeNetwork`, patch OVN-Kubernetes to local-gateway
-mode. This briefly disrupts node networking. See
-[Network prerequisites](../01-network-prerequisites/#3-the-provisioning-network).
-
-```bash
-oc patch network.operator cluster --type merge \
-  -p '{"spec":{"defaultNetwork":{"ovnKubernetesConfig":{"gatewayConfig":{"routingViaHost":true,"ipForwarding":"Global"}}}}}'
-
-oc rollout status daemonset/ovnkube-node -n openshift-ovn-kubernetes --timeout=10m
 ```
 
 ## Site infrastructure
