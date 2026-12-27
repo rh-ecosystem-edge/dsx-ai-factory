@@ -121,7 +121,7 @@ mkdir -p charts/values/generated
 podman run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/site-core-definitions.yaml:/in/site-core-definitions.yaml:ro,Z" \
   -v "$PWD/charts/values/generated:/out:Z" \
-  quay.io/rh-ee-skapon/nico-bootstrap@sha256:dd61721c04ca78c420c750d6872775f64725e3cd4be6efae2d648da585e6ab7d \
+  ghcr.io/rh-ecosystem-edge/dsx-ai-factory/nico-bootstrap:latest \
   generate-site-values.py --in /in/site-core-definitions.yaml --out /out
 ```
 
