@@ -95,7 +95,7 @@ the operational planes to NICo's segment names:
 
 ## Deployment sequence
 
-1. **[Network prerequisites](../deployment/00-network-prerequisites/)** — provision VLANs and MetalLB VIPs on the ToR switch and management cluster
+1. **[Network prerequisites](../deployment/01-network-prerequisites/)** — prepare the flat management/provisioning network and reserve DPU/EVPN resources
 2. **[Prerequisites chart](../deployment/01-dsx-ai-factory/)** — install OLM operators (cert-manager, Crunchy PostgreSQL, RHBK, MetalLB, ESO, NMState)
 3. **[Cloud infrastructure](../deployment/02-cloud-infra/)** — deploy Temporal, Keycloak, and Crunchy PG cloud databases (`nico-rest` namespace)
 4. **[Vault and site infrastructure](../deployment/03-vault/)** — deploy Vault HA, NATS, and Crunchy PG site database; initialize Vault PKI and AppRole (`nico-system` namespace)
@@ -178,4 +178,4 @@ The flow is the same for every operating system up to OS install — the diverge
 7. **Ready** — the host enters the available pool, ready for an instance to be assigned.
 8. **OS provisioning** — when an instance is assigned, `nico-rest-workflow` orchestrates network and storage config via `nico-rest-site-agent`, then boots the OS-specific installer:
    - **RHEL**: `qcow-imager.efi` writes a RHEL qcow2 image to disk
-   - **OpenShift**: NICo iPXE-boots the Red Hat Assisted Installer discovery agent; the node registers as an Agent and a NodePool joins it to the HostedCluster (see [Deploying OpenShift](../deployment/03-openshift/))
+   - **OpenShift**: NICo iPXE-boots the Red Hat Assisted Installer discovery agent; the node registers as an Agent and a NodePool joins it to the HostedCluster (see [Deploying OpenShift](../deployment/21-openshift/))

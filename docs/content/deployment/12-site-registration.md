@@ -98,5 +98,5 @@ nico-rest  (enqueues a workflow)
 ## Next steps
 
 With NICo Core registered and the site-agent connected, the site is ready
-to point at real hardware. Proceed to [Deploying RHEL](../21-rhel/) to
+to point at real hardware. Proceed to [Deploying RHEL](../20-rhel/) to
 provision the first AI Factory compute nodes.

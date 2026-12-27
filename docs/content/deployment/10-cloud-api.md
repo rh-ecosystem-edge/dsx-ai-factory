@@ -3,8 +3,6 @@ title: "Deploying cloud api layer"
 weight: 10
 ---
 
-![NICo cloud tier architecture](/images/nico-cloud-architecture.png)
-
 NICo has **two tiers**, by design, so one central API can manage many
 datacenters. The **site** tier is the controller that runs next to the hardware
 (covered later); the **cloud** tier is the shared, central layer which includes the REST API,

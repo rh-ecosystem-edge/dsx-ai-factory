@@ -101,4 +101,4 @@ store, or proxied through `nico-pxe`'s artifact cache.
 ## Next steps
 
 With RHEL running on the AI Factory compute nodes, proceed to
-[Deploying OpenShift](../03-openshift/).
+[Deploying OpenShift](../21-openshift/).

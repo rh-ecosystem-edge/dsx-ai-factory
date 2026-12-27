@@ -29,8 +29,7 @@ nico-api:
 
       [site_explorer]
       run_interval = "30s"
-      allow_zero_dpu_hosts = true          # true for zero-DPU hosts
-      dpu_policy = "ignore"
+      dpu_policy = "manage"
 
       # --- Admin segment: REQUIRED to boot (DB constraint needs one admin
       # network even without DPUs). A dummy prefix is fine if you have none.
