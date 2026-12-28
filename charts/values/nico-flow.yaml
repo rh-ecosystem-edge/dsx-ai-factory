@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Red Hat, Inc. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# =============================================================================
+# Values override for the upstream nico-flow chart
+# (components/infra-controller/helm/nico-flow)
+#
+# nico-flow is a STANDALONE (type: application) chart, not a dependency of the
+# "nico" umbrella chart — its values live at the TOP LEVEL, NOT nested under a
+# `nico-flow:` key (same pattern as nico-rest-site-agent.yaml).
+#
+# Deployed into its own dedicated `flow` namespace, matching upstream's
+# documented deployment model (helm/nico-flow/values.yaml and
+# helm-prereqs/setup.sh both assume this). `make deploy-flow` pre-creates and
+# labels the namespace (nico.nvidia.com/managed=true, required for ESO to
+# sync nico-roots in), seeds Helm ownership metadata so the chart can adopt
+# it, and copies nico-site-pg's Crunchy PGO credentials into a
+# flow-db-credentials wrapper secret in the flow namespace (renaming the
+# `user` key to `username`, which the chart reads by default).
+#
+# database.certPath and temporal.{enableTls,serverName,certPath} are left
+# unset here (chart defaults apply): the SPIFFE ca.crt the chart mounts
+# verifies nico-site-pg's server cert because nico-rest-ca-issuer and
+# vault-nico-issuer both chain to nico-root-ca.
+# =============================================================================
+
+createNamespace: false
+flowEnv: production
+
+images:
+  flow:
+    repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-flow
+    tag: 2fdd89168-rh.1
+
+database:
+  host: nico-site-pg-primary.nico-system
+  port: 5432
+  flow:
+    name: flow
+    credentialsSecret: flow-db-credentials
+
+nicoCoreApi:
+  url: nico-api.nico-system.svc.cluster.local:1079
+
+temporal:
+  host: temporal-frontend.nico-rest
+  port: 7233
+  namespace: flow
+
+# ghcr.io/rh-ecosystem-edge/dsx-ai-factory images are public; no pull secret
+# needed (matches nico-core.yaml's other services).
+imagePullSecret:
+  create: false
