@@ -25,6 +25,12 @@ marked `EDIT` for your site — domain, the `admin` network (required even as
 a dummy prefix if you have no real admin network), optional `bmc`/`inband`
 networks, the resource pools, and the MetalLB VIP pool.
 
+If `dpuPolicy` is `manage` and a host boots through its DPU, enable the FNN
+Admin VPC. The fabric must also accept the DPU's `p0` BGP/EVPN session and
+provide a routed path between the Admin overlay and the NICo service VIP
+subnet. MetalLB L2 advertisement serves management-subnet clients, including
+DPU OOB; it does not by itself make the VIPs reachable from the Admin overlay.
+
 Save this file as `site-core-definitions.yaml`:
 
 ```yaml {title="site-core-definitions.yaml"}
@@ -35,8 +41,8 @@ domain: nico.local                 # EDIT: this site's DNS domain
 dpuPolicy: manage                  # EDIT: "manage" if this site will ever use DPUs — it's
                                     # just a default for hosts added later, safe to set before
                                     # any DPU is attached. "ignore" only for sites that never will.
-# datacenterAsn: 65000              # EDIT: fabric-wide ASN forming native route-targets
-#                                    # (<datacenterAsn>:<vni>); Core defaults to 11414 if omitted
+datacenterAsn: 65000               # EDIT: fabric-wide ASN forming native route-targets
+                                    # (<datacenterAsn>:<vni>); must match the fabric
 # fabricPrefixes:                  # EDIT: uncomment for FNN — tenant VPC prefixes only,
 #   - 203.0.113.0/24               # never the admin or underlay networks below
 #   - 198.51.100.0/24
@@ -45,7 +51,7 @@ networks:
   - name: admin                    # EDIT: required; at least one type: admin network
     type: admin
     # Use the full VLAN prefix; reserveFirst can carve out static space.
-    prefix: 192.168.255.0/24       # EDIT (dummy OK if no admin network)
+    prefix: 192.168.255.0/24       # EDIT: real prefix for DPU-backed boot; dummy only without DPUs
     gateway: 192.168.255.1
   # - name: bmc                    # EDIT: uncomment if you have BMC/iDRAC hardware
   #   type: underlay
@@ -70,19 +76,22 @@ pools:
   vlanId: {start: 100, end: 4094}                             # EDIT: VLAN ID range
   fnnAsn: {start: 4200100000, end: 4200100254}                # EDIT: fabric ASN range
 
-# fnn:                              # EDIT: uncomment for FNN fabric routing (needs fabricPrefixes above)
-#   useVpcVrfLoopback: true
-#   adminVpc:
-#     enabled: true
-#     vpcVni: 200000                # EDIT: from the vpcVni pool above
-#     routingProfile:
-#       internal: true
-#       routeTargetImports: [{asn: 32325, vni: 245001}]
-#   routingProfiles:
-#     EXTERNAL:                     # EDIT: profile name must be UPPERCASE
-#       internal: true
-#       routeTargetImports: [{asn: 32325, vni: 245001}]
-#       routeTargetsOnExports: [{asn: 32325, vni: 299999}]
+fnn:                               # Required for DPU-backed Admin boot when dpuPolicy is manage.
+  useVpcVrfLoopback: true
+  adminVpc:
+    enabled: true
+    vpcVni: 200000                 # EDIT: fixed Admin VNI outside vpcVni and externalVpcVni
+    routingProfile:
+      internal: true
+      # Conventional site-controller VIP route-target; replace with the
+      # route-target your fabric actually exports for the service VIP subnet.
+      routeTargetImports:
+        - {asn: 65000, vni: 50100}
+  # routingProfiles:               # EDIT: uncomment for tenant VPC routing profiles
+  #   EXTERNAL:                    # Profile names must be UPPERCASE.
+  #     internal: true
+  #     routeTargetImports: [{asn: 65000, vni: 50100}]
+  #     routeTargetsOnExports: [{asn: 65000, vni: 50500}]
 
 # networkSecurityGroup:             # EDIT: uncomment to enable stateful NSGs (needs HBN >= 2.3 on every DPU)
 #   statefulAclsEnabled: true
