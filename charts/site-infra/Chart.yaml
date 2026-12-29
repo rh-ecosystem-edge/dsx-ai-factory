@@ -8,7 +8,7 @@ description: >-
   NATS, ESO secrets, and site-issuer ClusterIssuer. Installed before the
   upstream nico and nico-rest-site-agent charts.
 type: application
-version: 0.3.0
+version: 0.3.1
 appVersion: "2.0.0-pr"
 annotations:
   com.redhat.component-group: "infra-controller"

@@ -36,6 +36,14 @@ image:
 
 replicaCount: 1
 
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
 certificate:
   enabled: true
   # Service identifier must resolve to "elektra-site-agent" for nico-api's
@@ -71,12 +79,16 @@ envConfig:
   CORE_GRPC_CLIENT_CERT_PATH: "/etc/core-grpc/tls.crt"
   CORE_GRPC_CLIENT_KEY_PATH: "/etc/core-grpc/tls.key"
 
-  # This site profile has no nico-flow (rack power/firmware) deployment —
-  # the default flow.flow.svc.cluster.local target doesn't exist here.
-  # Leaving Flow gRPC enabled hits an upstream bug where a failed first
-  # connection attempt panics on retry (duplicate Prometheus collector
-  # registration in flowgrpc.makeGrpcClientMetrics), crash-looping the pod.
-  FLOW_GRPC_ENABLED: "false"
+  # Flow gRPC is enabled because the site deployment includes NICo Flow.
+  # The pinned submodule contains the retry fix for duplicate Prometheus
+  # collector registration, so a temporary Flow outage no longer crash-loops
+  # the site-agent.
+  FLOW_GRPC_ENABLED: "true"
+  FLOW_GRPC_ADDRESS: "flow.flow.svc.cluster.local:50051"
+  FLOW_GRPC_SEC_OPT: "2"
+  FLOW_GRPC_CA_CERT_PATH: "/etc/core-grpc/ca.crt"
+  FLOW_GRPC_CLIENT_CERT_PATH: "/etc/core-grpc/tls.crt"
+  FLOW_GRPC_CLIENT_KEY_PATH: "/etc/core-grpc/tls.key"
 
   CLUSTER_ID: ""
   TEMPORAL_HOST: "temporal-frontend.nico-rest"

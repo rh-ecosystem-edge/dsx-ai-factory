@@ -29,7 +29,11 @@ subchart's `crds/` directory the same as a top-level chart's).
 ## Step 1 — Deploy the OpenShift SCC add-on
 
 ```bash
-make deploy-nvsentinel-infra
+HELM_NO_PLUGINS=1 helm upgrade --install nvsentinel-infra \
+  ./charts/nvsentinel-infra \
+  --namespace nvsentinel \
+  --create-namespace \
+  --wait --timeout 10m
 ```
 
 This installs `charts/nvsentinel-infra/`, which grants the built-in
@@ -43,7 +47,11 @@ ServiceAccount in the namespace.
 ## Step 2 — Deploy NVSentinel
 
 ```bash
-make deploy-nvsentinel
+HELM_NO_PLUGINS=1 helm upgrade --install nvsentinel \
+  ./components/nvsentinel/distros/kubernetes/nvsentinel \
+  --namespace nvsentinel \
+  --wait --timeout 10m \
+  -f charts/values/nvsentinel.yaml
 ```
 
 This installs the upstream NVSentinel chart, unmodified, with
@@ -53,7 +61,12 @@ openshift`, our own built images). On a **Single Node OpenShift** cluster,
 layer the SNO overlay on top:
 
 ```bash
-make deploy-nvsentinel SNO=1
+HELM_NO_PLUGINS=1 helm upgrade --install nvsentinel \
+  ./components/nvsentinel/distros/kubernetes/nvsentinel \
+  --namespace nvsentinel \
+  --wait --timeout 10m \
+  -f charts/values/nvsentinel.yaml \
+  -f charts/values/nvsentinel-sno.yaml
 ```
 
 The SNO overlay right-sizes the MongoDB replset to a single member instead

@@ -11,7 +11,7 @@
 #   make deploy-all-site SITE=<name>
 #   make deploy-site-agent SITE_NAME=<name>
 
-$(warning Warning - make targets are deprecated, see deployment documentation)
+$(warning Warning - Make targets are deprecated, see deployment documentation)
 
 # Use bash so recipes can rely on process substitution (e.g. --set-file <(...)).
 SHELL := /bin/bash
@@ -20,7 +20,7 @@ SHELL := /bin/bash
 .PHONY: deploy-prereqs deploy-cloud-infra deploy-cloud deploy-all-cloud
 .PHONY: patch-keycloak-route bootstrap-org
 .PHONY: deploy-site-infra vault-init vault-admin-cert ensure-ssh-host-key deploy-site
-.PHONY: deploy-site-agent deploy-rms ensure-rms-pvc
+.PHONY: deploy-site-agent deploy-flow deploy-rms ensure-rms-pvc
 .PHONY: create-site-values patch-ovn-gateway deploy-dataplane-vip
 .PHONY: deploy-nvsentinel-infra deploy-nvsentinel
 .PHONY: verify-prereqs-deployed verify-infra-deployed verify-core-deployed verify-dataplane-vip
@@ -52,6 +52,9 @@ NICO_REST_CHART       := $(UPSTREAM)/helm/rest/nico-rest
 NICO_CORE_CHART       := $(UPSTREAM)/helm
 NICO_SITE_AGENT_CHART := $(UPSTREAM)/helm/rest/nico-rest-site-agent
 SITE_AGENT_IMAGE_NAME ?= infra-controller-rest-site-agent
+# nico-flow is a standalone chart, not a dependency of NICO_CORE_CHART's
+# umbrella Chart.yaml — it is deployed as its own Helm release.
+NICO_FLOW_CHART       := $(UPSTREAM)/helm/nico-flow
 
 # TODO: cloud-infra and site-infra charts are not yet present in this repo.
 # They will be ported from ncp-dsx-nico-deploy in a follow-up.
@@ -63,6 +66,7 @@ NVSENTINEL_INFRA_CHART := charts/nvsentinel-infra
 NICO_CORE_VALUES      := charts/values/nico-core.yaml
 NICO_REST_VALUES      := charts/values/nico-rest.yaml
 SITE_AGENT_VALUES     := charts/values/nico-rest-site-agent.yaml
+NICO_FLOW_VALUES      := charts/values/nico-flow.yaml
 NVSENTINEL_VALUES     := charts/values/nvsentinel.yaml
 
 # Site selection. Set SITE= in deploy.env or on the CLI.
@@ -469,6 +473,19 @@ deploy-site: ensure-ssh-host-key ## Deploy NICo Core (use SITE= to select per-si
 	@oc get route nico-api-grpc -n nico-system >/dev/null 2>&1 || \
 		oc create route passthrough nico-api-grpc --service=nico-api --port=grpc -n nico-system
 
+# Flow deploys into its own `flow` namespace. The site-infra chart creates
+# that namespace and uses External Secrets to sync the Crunchy PGO credentials
+# into it as flow-db-credentials.
+deploy-flow: ## Deploy NICo Flow (run after deploy-site; nico-api and Temporal must already be up)
+	oc wait --for=condition=Ready externalsecret/flow-db-credentials-eso \
+		-n flow --timeout=120s
+	helm upgrade --install -n flow nico-flow \
+		$(NICO_FLOW_CHART) --wait --timeout 10m \
+		-f $(NICO_FLOW_VALUES) \
+		--set images.flow.repository="$(IMAGE_REGISTRY)/infra-controller-flow" \
+		$(if $(IMAGE_TAG),--set images.flow.tag="$(IMAGE_TAG)")
+	oc rollout status deployment/flow -n flow --timeout=120s
+
 deploy-all-site: deploy-site-infra vault-init deploy-site ## Deploy all site components in sequence
 
 deploy-site-agent: ## Register a site and deploy the REST site-agent (SITE_NAME=<name> or SITE_ID=<uuid>)
@@ -724,6 +741,7 @@ undeploy: ## Remove all NICo and RMS components (interactive confirmation requir
 	@echo "This will delete all NICo and RMS Helm releases, namespaces, PostgreSQL clusters, and cluster-scoped certificates."
 	@read -p "Continue? (yes/no): " CONFIRM && \
 	[ "$$CONFIRM" = "yes" ] || { echo "Aborted."; exit 0; }
+	helm uninstall -n flow nico-flow 2>/dev/null || true
 	helm uninstall -n nico-system nico-flow 2>/dev/null || true
 	helm uninstall -n nico-system nico-rest-site-agent 2>/dev/null || true
 	helm uninstall -n nico-system nico-core 2>/dev/null || true
@@ -736,7 +754,7 @@ undeploy: ## Remove all NICo and RMS components (interactive confirmation requir
 	helm uninstall -n default dsx-ai-factory-prereqs 2>/dev/null || true
 	helm uninstall -n default nvidia-infra-controller-prereqs 2>/dev/null || true
 	@echo "Removing PostgreSQL finalizers..."
-	@for ns in nico-rest nico-system; do \
+	@for ns in nico-rest nico-system flow; do \
 		for pg in $$(oc get postgrescluster -n $$ns -o name 2>/dev/null); do \
 			oc patch $$pg -n $$ns --type json \
 				-p '[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null || true; \
@@ -745,7 +763,7 @@ undeploy: ## Remove all NICo and RMS components (interactive confirmation requir
 	@oc delete postgrescluster --all -n nico-rest --wait=false 2>/dev/null || true
 	@oc delete postgrescluster --all -n nico-system --wait=false 2>/dev/null || true
 	@echo "Removing PVC finalizers..."
-	@for ns in nico-rest nico-system rhbk-operator; do \
+	@for ns in nico-rest nico-system flow rhbk-operator; do \
 		for pvc in $$(oc get pvc -n $$ns -o name 2>/dev/null); do \
 			oc patch $$pvc -n $$ns --type json \
 				-p '[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null || true; \
@@ -753,25 +771,26 @@ undeploy: ## Remove all NICo and RMS components (interactive confirmation requir
 	done
 	@oc delete pvc --all -n nico-rest --wait=false 2>/dev/null || true
 	@oc delete pvc --all -n nico-system --wait=false 2>/dev/null || true
+	@oc delete pvc --all -n flow --wait=false 2>/dev/null || true
 	@oc delete pvc --all -n rhbk-operator --wait=false 2>/dev/null || true
 	@echo "Deleting operator custom resources..."
 	@oc delete keycloak --all -n rhbk-operator --wait=false 2>/dev/null || true
 	@oc delete keycloakrealmimport --all -n rhbk-operator --wait=false 2>/dev/null || true
 	@oc delete vault --all -n nico-system --wait=false 2>/dev/null || true
 	@echo "Deleting namespaces..."
-	@for ns in nico-rest nico-system rhbk-operator; do \
+	@for ns in nico-rest nico-system flow rhbk-operator; do \
 		oc delete namespace $$ns --wait=false 2>/dev/null || true; \
 	done
 	@echo "Waiting for namespaces to terminate..."
 	@for i in $$(seq 1 24); do \
-		if [ "$$(oc get ns nico-rest nico-system rhbk-operator --no-headers 2>/dev/null | wc -l)" -eq 0 ]; then \
+		if [ "$$(oc get ns nico-rest nico-system flow rhbk-operator --no-headers 2>/dev/null | wc -l)" -eq 0 ]; then \
 			echo "  All namespaces terminated"; \
 			break; \
 		fi; \
 		sleep 5; \
 	done
 	@echo "Force deleting stuck namespaces..."
-	@for ns in nico-rest nico-system rhbk-operator; do \
+	@for ns in nico-rest nico-system flow rhbk-operator; do \
 		if oc get namespace $$ns >/dev/null 2>&1; then \
 			oc patch namespace $$ns --type json \
 				-p '[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null || true; \

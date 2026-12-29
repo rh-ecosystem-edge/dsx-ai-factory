@@ -1,0 +1,14 @@
+{{- if .Values.flow.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flow
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/name: flow
+    app.kubernetes.io/component: orchestrator
+    app.kubernetes.io/part-of: site-controller
+    app.kubernetes.io/managed-by: Helm
+    nico.nvidia.com/managed: "true"
+{{- end }}

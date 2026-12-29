@@ -222,6 +222,8 @@ nats:
 # =============================================================================
 flow:
   enabled: true
+  # When enabled, this chart also creates the dedicated `flow` namespace and
+  # syncs nico-site-pg-pguser-nico into it as flow-db-credentials.
 
 # =============================================================================
 # MetalLB — address pools and L2 advertisements for the site-facing
