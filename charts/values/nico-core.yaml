@@ -126,6 +126,13 @@ nico-api:
 nico-bmc-proxy:
   enabled: true
   replicas: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 4
+      memory: 2Gi
   envFrom:
     vaultApproleTokens:
       secretName: nico-vault-approle-tokens

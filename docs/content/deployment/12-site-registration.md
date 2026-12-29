@@ -5,12 +5,13 @@ weight: 12
 
 [Deploying site infrastructure](../11-site-infra/) brought up NICo Core:
 the site plane is alive, with its pools and networks, and a Vault-issued
-identity. But it isn't connected to the cloud yet — two worlds that don't
-know about each other:
+identity. It also brought up NICo Flow, the site tier’s task, policy, and
+automation service. But the site isn't connected to the cloud yet — two
+worlds that don't know about each other:
 
 - The **cloud** plane: the REST API, Keycloak, Temporal (`nico-rest`).
-- The **site** plane: NICo Core, DHCP, PXE, DNS, all running next to the
-  hardware (`nico-system`).
+- The **site** plane: NICo Core, NICo Flow, DHCP, PXE, and DNS, all running
+  next to the hardware (`nico-system` and `flow`).
 
 This page is the handshake that connects them: registering this site with
 the cloud, then deploying the **site-agent**, the component that dials
@@ -54,6 +55,8 @@ and the Temporal subscribe namespace are both set to the site UUID, so the
 agent subscribes to the Temporal namespace the registration step created
 for this site specifically. `bootstrap.enabled=false` because registration
 already happened above — this install only needs to run the agent itself.
+The agent also dials NICo Flow over mTLS for task, policy, and automation
+calls.
 The verification Job that follows confirms the agent actually got its
 Temporal mTLS certificates and that its worker started — i.e. that the
 site → cloud dial-out succeeded, not just that the pod is `Running`.

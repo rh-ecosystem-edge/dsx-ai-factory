@@ -293,8 +293,7 @@ HELM_NO_PLUGINS=1 helm upgrade --install nico-core ./components/infra-controller
   --set-string 'nico-api.certificate.extraDnsNames[0]=carbide-api.forge' \
   --set-string "nico-api.certificate.extraDnsNames[1]=nico-api-grpc-nico-system.${cluster_domain}" \
   --set-string nico-api.envFrom.vaultToken.secretName=nico-core-vault-token \
-  --set-string nico-bmc-proxy.envFrom.vaultToken.secretName=nico-core-vault-token \
-  --set nico-flow.enabled=false
+  --set-string nico-bmc-proxy.envFrom.vaultToken.secretName=nico-core-vault-token
 
 oc -n nico-system get route nico-api-grpc >/dev/null 2>&1 ||
   oc -n nico-system create route passthrough nico-api-grpc --service=nico-api --port=grpc
@@ -303,8 +302,36 @@ oc -n nico-system get route nico-api-grpc >/dev/null 2>&1 ||
 `charts/values/nico-core.yaml` already supplies OpenShift-safe component
 security contexts, so don’t null them on the command line.
 
+## Deploy NICo Flow
+
+NICo Flow is the site tier’s task, policy, and automation service. It runs in
+its own `flow` namespace and must start after NICo Core and the cloud Temporal
+service are available.
+
+The site infrastructure chart creates the `flow` namespace and uses External
+Secrets to sync the Crunchy PostgreSQL credentials from `nico-system` into
+`flow` as `flow-db-credentials`. This avoids copying or editing the source
+Secret manually.
+
+```bash
+oc wait --for=condition=Ready externalsecret/flow-db-credentials-eso \
+  -n flow --timeout=120s
+
+HELM_NO_PLUGINS=1 helm upgrade --install nico-flow \
+  ./components/infra-controller/helm/nico-flow \
+  --namespace flow \
+  --wait --timeout 10m \
+  -f charts/values/nico-flow.yaml
+
+oc rollout status deployment/flow -n flow --timeout=120s
+```
+
+This waits for the credential sync, installs/upgrades the standalone
+`nico-flow` Helm release, and waits for its Deployment to become ready.
+
 ## Next steps
 
-With Vault unsealed, NICo Core installed, and its gRPC Route in place,
-proceed to [Registering a site and deploying NICo](../12-site-registration/)
-to connect this site to the cloud.
+With Vault unsealed, NICo Core and NICo Flow installed, and the Core gRPC
+Route in place, proceed to
+[Registering a site and deploying NICo](../12-site-registration/) to
+connect this site to the cloud.

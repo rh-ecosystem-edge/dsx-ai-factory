@@ -5,17 +5,14 @@ weight: 1
 
 This section guides you through deploying the Red Hat build of DSX AI Factory
 on an OpenShift management cluster. The deployment follows a fixed sequence of
-Helm releases across three namespaces:
+Helm releases across four namespaces:
 
 | Namespace | What runs there |
 |---|---|
 | `nico-rest` | NICo REST plane, Temporal, Keycloak RHBK, Crunchy PG (cloud) |
 | `nico-system` | NICo Core, Vault, NATS, Crunchy PG (site), RMS |
+| `flow` | NICo Flow task, policy, and automation service |
 | `rhbk-operator` | Keycloak operator |
-
-Each chapter below runs its commands directly against `oc`/`helm` — nothing
-here depends on the repository's `Makefile`, so every step is visible and
-reproducible on its own.
 
 ## Before you begin
 
@@ -45,7 +42,7 @@ Verify these before starting the first chapter:
    REST API, then bootstrap the organization.
 4. [Deploying site infrastructure](../11-site-infra/) — generate this
    site's network definition, install Vault/NATS/the site PostgreSQL
-   cluster, initialize Vault, and install NICo Core.
+   cluster, initialize Vault, and install NICo Core and NICo Flow.
 5. [Registering a site and deploying NICo](../12-site-registration/) —
    register the site with the cloud and deploy the site-agent that
    connects the two.
