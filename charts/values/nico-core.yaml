@@ -29,6 +29,14 @@ global:
 nico-api:
   enabled: true
   replicas: 1
+  # Compute tray power control/observation goes straight to the BMC via Core's
+  # own Redfish stack instead of RMS. nvSwitch/powerShelf stay on the chart's
+  # rms default (no "core" option exists for those roles) — RMS remains
+  # enabled below for them and for site-explorer's slot/tray enrichment, which
+  # consults RMS independently of compute_tray_backend. Note: the "core"
+  # compute-tray backend does not support firmware operations, only power.
+  componentManager:
+    computeTrayBackend: "core"
   # Drop the chart's default SYS_PTRACE capability (debug-backtraces only, and
   # inert under OpenShift's non-root range UID anyway). Lets the pod run under
   # restricted-v2 with no custom SCC. See docker/ubi/Dockerfile.nico-core
@@ -367,5 +375,9 @@ unbound:
   #   - name: carbide-api.forge
   #     addresses: ["<NICO_API_LB_IP>"]
 
-# nico-flow is a standalone chart, not a dependency of this umbrella chart.
-# Its deployment values live in charts/values/nico-flow.yaml.
+# nico-flow is NOT a dependency of this umbrella chart (see
+# components/infra-controller/helm/Chart.yaml) — it is a standalone chart at
+# components/infra-controller/helm/nico-flow, deployed separately via
+# `make deploy-flow`. Its values live in charts/values/nico-flow.yaml, at the
+# top level (not nested under a `nico-flow:` key, which Helm would silently
+# ignore here since there is no such subchart).

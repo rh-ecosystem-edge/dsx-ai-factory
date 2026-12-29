@@ -473,9 +473,9 @@ deploy-site: ensure-ssh-host-key ## Deploy NICo Core (use SITE= to select per-si
 	@oc get route nico-api-grpc -n nico-system >/dev/null 2>&1 || \
 		oc create route passthrough nico-api-grpc --service=nico-api --port=grpc -n nico-system
 
-# Flow deploys into its own `flow` namespace. The site-infra chart creates
-# that namespace and uses External Secrets to sync the Crunchy PGO credentials
-# into it as flow-db-credentials.
+# Flow deploys into its own `flow` namespace. The site-infra chart creates and
+# labels that namespace and uses External Secrets to sync the Crunchy PGO
+# credentials into it as `flow-db-credentials`, mapping `user` to `username`.
 deploy-flow: ## Deploy NICo Flow (run after deploy-site; nico-api and Temporal must already be up)
 	oc wait --for=condition=Ready externalsecret/flow-db-credentials-eso \
 		-n flow --timeout=120s
