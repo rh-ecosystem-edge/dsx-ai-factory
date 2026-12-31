@@ -1,0 +1,277 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="BF3 Managed-DPU EVPN Lab" id="bf3-managed-dpu-evpn-lab">
+    <mxGraphModel pageWidth="1560" pageHeight="912" page="1" grid="1" gridSize="10" background="#ffffff" guides="1" connect="1" arrows="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=34;fontStyle=1;fontColor=#142F48;spacing=0;connectable=0;" value="BlueField-3 managed DPU / EVPN lab">
+          <mxGeometry x="40" y="14" width="1100" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontStyle=0;fontColor=#486076;spacing=0;connectable=0;" value="Dev Preview • All addresses are illustrative. The management subnet 10.0.0.0/27 is an example and has not been reserved.">
+          <mxGeometry x="40" y="64" width="1350" height="29" as="geometry" />
+        </mxCell>
+        <mxCell id="switchA" parent="1" vertex="1" style="rounded=0;fillColor=#142F48;strokeColor=none;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="40" y="120" width="350" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="switchATitle" parent="switchA" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontStyle=1;fontColor=#FFFFFF;spacing=0;connectable=0;" value="Switch A / L2 access">
+          <mxGeometry x="20" y="9" width="310" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="switchB" parent="1" vertex="1" style="rounded=0;fillColor=#142F48;strokeColor=none;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="500" y="120" width="1020" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="switchBTitle" parent="switchB" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontStyle=1;fontColor=#FFFFFF;spacing=0;connectable=0;" value="Switch B / Management gateway and EVPN termination">
+          <mxGeometry x="20" y="9" width="980" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="access" parent="switchA" vertex="1" style="rounded=0;fillColor=#EFF6FC;strokeColor=#126092;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="20" y="50" width="310" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="accessTitle" parent="access" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="Management VLAN">
+          <mxGeometry x="18" y="12" width="274" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="access0" parent="access" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.0/27">
+          <mxGeometry x="18" y="52" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="access1" parent="access" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Host and BF3 management">
+          <mxGeometry x="18" y="78" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="access2" parent="access" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="BMC and OOB access ports">
+          <mxGeometry x="18" y="104" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="access3" parent="access" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Layer 2 forwarding only">
+          <mxGeometry x="18" y="130" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="svi" parent="switchB" vertex="1" style="rounded=0;fillColor=#EFF6FC;strokeColor=#126092;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="20" y="50" width="310" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="sviTitle" parent="svi" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="Management SVI">
+          <mxGeometry x="18" y="12" width="274" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="svi0" parent="svi" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Gateway 10.0.0.1">
+          <mxGeometry x="18" y="52" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="svi1" parent="svi" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="DHCP relay to 10.0.0.6">
+          <mxGeometry x="18" y="78" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="svi2" parent="svi" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="giaddr 10.0.0.1">
+          <mxGeometry x="18" y="104" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="svi3" parent="svi" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Admin return RT 65000:200000">
+          <mxGeometry x="18" y="130" width="274" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_admin" parent="switchB" vertex="1" style="rounded=0;fillColor=#E8F7F3;strokeColor=#006B61;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="440" y="50" width="270" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_adminTitle" parent="swB_admin" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#006B61;spacing=0;connectable=0;" value="Admin overlay">
+          <mxGeometry x="18" y="12" width="234" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_admin0" parent="swB_admin" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="192.168.255.0/24">
+          <mxGeometry x="18" y="52" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_admin1" parent="swB_admin" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Admin VRF • VNI 200000">
+          <mxGeometry x="18" y="78" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_admin2" parent="swB_admin" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Service RT 65000:50100">
+          <mxGeometry x="18" y="104" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_admin3" parent="swB_admin" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Required VIP traffic only">
+          <mxGeometry x="18" y="130" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_tenant" parent="switchB" vertex="1" style="rounded=0;fillColor=#E8F7F3;strokeColor=#006B61;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="730" y="50" width="270" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_tenantTitle" parent="swB_tenant" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#006B61;spacing=0;connectable=0;" value="Tenant overlay">
+          <mxGeometry x="18" y="12" width="234" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_tenant0" parent="swB_tenant" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="192.168.254.0/24">
+          <mxGeometry x="18" y="52" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_tenant1" parent="swB_tenant" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Separate tenant VRF">
+          <mxGeometry x="18" y="78" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_tenant2" parent="swB_tenant" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Assigned on allocation">
+          <mxGeometry x="18" y="104" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="swB_tenant3" parent="swB_tenant" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="No management routes">
+          <mxGeometry x="18" y="130" width="234" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="trunk" parent="1" edge="1" source="access" target="svi" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#126092;dashed=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="routing" parent="1" edge="1" source="svi" target="swB_admin" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#FFFFFF;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="vlan" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="802.1Q">
+          <mxGeometry x="390" y="220" width="110" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vlan2" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="trunk">
+          <mxGeometry x="390" y="264" width="110" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="leak" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#FFFFFF;spacing=0;connectable=0;" value="Inter-VRF">
+          <mxGeometry x="830" y="220" width="110" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="leak2" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#FFFFFF;spacing=0;connectable=0;" value="routing">
+          <mxGeometry x="830" y="264" width="110" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="nico" parent="1" vertex="1" style="rounded=0;fillColor=#EFF6FC;strokeColor=#126092;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="375" y="440" width="600" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nicoTitle" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="NICo / OpenShift SNO • 10.0.0.2">
+          <mxGeometry x="20" y="12" width="550" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="vip0_0" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="API">
+          <mxGeometry x="20" y="50" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip0_1" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.3">
+          <mxGeometry x="20" y="75" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip0_2" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="gRPC/TLS 443">
+          <mxGeometry x="20" y="100" width="114" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="vip1_0" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="PXE">
+          <mxGeometry x="134" y="50" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip1_1" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.4">
+          <mxGeometry x="134" y="75" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip1_2" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="HTTP(S)">
+          <mxGeometry x="134" y="100" width="114" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="vip2_0" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="DNS">
+          <mxGeometry x="248" y="50" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip2_1" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.5">
+          <mxGeometry x="248" y="75" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip2_2" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="UDP/TCP 53">
+          <mxGeometry x="248" y="100" width="114" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="vip3_0" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="DHCP">
+          <mxGeometry x="362" y="50" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip3_1" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.6">
+          <mxGeometry x="362" y="75" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip3_2" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="UDP 67">
+          <mxGeometry x="362" y="100" width="114" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="vip4_0" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="NTP">
+          <mxGeometry x="476" y="50" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip4_1" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.7">
+          <mxGeometry x="476" y="75" width="114" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vip4_2" parent="nico" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="One replica">
+          <mxGeometry x="476" y="100" width="114" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="service" parent="1" edge="1" source="svi" target="nico" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#126092;dashed=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="servicePort" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="Primary NIC • Five MetalLB VIPs">
+          <mxGeometry x="690" y="386" width="315" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="clients" parent="1" vertex="1" style="rounded=0;fillColor=#EFF6FC;strokeColor=#126092;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="40" y="605" width="350" height="275" as="geometry" />
+        </mxCell>
+        <mxCell id="clientsTitle" parent="clients" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="Management clients">
+          <mxGeometry x="18" y="12" width="314" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="mgmt" parent="1" edge="1" source="access" target="clients" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#126092;dashed=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="managementAccess" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#126092;spacing=0;connectable=0;" value="Access ports">
+          <mxGeometry x="53" y="477" width="155" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dpu" parent="1" vertex="1" style="rounded=0;fillColor=#E8F7F3;strokeColor=#006B61;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="1010" y="632" width="420" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="dpuTitle" parent="dpu" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#006B61;spacing=0;connectable=0;" value="BlueField-3 DPU">
+          <mxGeometry x="18" y="12" width="384" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="dpu0" parent="dpu" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Routed p0 • EVPN/VXLAN without LACP">
+          <mxGeometry x="18" y="52" width="384" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="dpu1" parent="dpu" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Host-facing PF serves local DHCP">
+          <mxGeometry x="18" y="81" width="384" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="host" parent="1" vertex="1" style="rounded=0;fillColor=#E8F7F3;strokeColor=#006B61;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="1010" y="790" width="420" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="hostTitle" parent="host" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontStyle=1;fontColor=#006B61;spacing=0;connectable=0;" value="Target host">
+          <mxGeometry x="18" y="12" width="384" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="host0" parent="host" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="PXE boot over the Admin overlay">
+          <mxGeometry x="18" y="52" width="384" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="hostPF" parent="1" edge="1" source="dpu" target="host" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#006B61;dashed=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pf" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#006B61;spacing=0;connectable=0;" value="Host-facing PF">
+          <mxGeometry x="1230" y="761" width="200" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="uplink" parent="1" edge="1" source="switchB" target="dpu" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#006B61;dashed=0;exitX=0.7058823529411765;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#006B61;spacing=0;connectable=0;" value="p0 • eBGP unnumbered">
+          <mxGeometry x="1234" y="383" width="270" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="overlays" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="Admin and tenant overlays">
+          <mxGeometry x="1234" y="412" width="270" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3bmc" parent="clients" vertex="1" style="rounded=0;fillColor=#FFFFFF;strokeColor=none;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="16" y="52" width="318" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3bmcName" parent="bf3bmc" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#223E53;spacing=0;connectable=0;" value="BF3 BMC">
+          <mxGeometry x="14" y="6" width="130" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3bmcIP" parent="bf3bmc" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.12">
+          <mxGeometry x="162" y="6" width="150" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3bmcDevice" parent="1" edge="1" source="bf3bmc" target="dpu" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#58748C;dashed=1;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.35714285714285715;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3oob" parent="clients" vertex="1" style="rounded=0;fillColor=#FFFFFF;strokeColor=none;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="16" y="108" width="318" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3oobName" parent="bf3oob" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#223E53;spacing=0;connectable=0;" value="BF3 OOB">
+          <mxGeometry x="14" y="6" width="130" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3oobIP" parent="bf3oob" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.13">
+          <mxGeometry x="162" y="6" width="150" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="bf3oobDevice" parent="1" edge="1" source="bf3oob" target="dpu" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#58748C;dashed=1;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.8015873015873016;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="hostbmc" parent="clients" vertex="1" style="rounded=0;fillColor=#FFFFFF;strokeColor=none;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="16" y="210" width="318" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="hostbmcName" parent="hostbmc" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#223E53;spacing=0;connectable=0;" value="Host BMC">
+          <mxGeometry x="14" y="6" width="130" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="hostbmcIP" parent="hostbmc" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="10.0.0.11">
+          <mxGeometry x="162" y="6" width="150" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="hostbmcDevice" parent="1" edge="1" source="hostbmc" target="host" style="edgeStyle=none;startArrow=none;endArrow=none;strokeWidth=3;strokeColor=#58748C;dashed=1;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation" parent="1" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#486076;spacing=0;connectable=0;" value="Gray dashed lines identify the device for each interface.">
+          <mxGeometry x="470" y="765" width="470" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="poolBox" parent="1" vertex="1" style="rounded=0;fillColor=#E8F7F3;strokeColor=none;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;" value="">
+          <mxGeometry x="1234" y="458" width="306" height="146" as="geometry" />
+        </mxCell>
+        <mxCell id="pools" parent="poolBox" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#006B61;spacing=0;connectable=0;" value="DPU underlay / VTEP address pool">
+          <mxGeometry x="12" y="7" width="285" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="transport" parent="poolBox" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#142F48;spacing=0;connectable=0;" value="192.168.200.0/27">
+          <mxGeometry x="12" y="34" width="285" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="loopback" parent="poolBox" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="loIP .1–.14 per DPU">
+          <mxGeometry x="12" y="70" width="285" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="vpcLoopback" parent="poolBox" vertex="1" style="text;html=0;whiteSpace=nowrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#223E53;spacing=0;connectable=0;" value="vpcDpuLo .15–.30 per VPC/DPU pair">
+          <mxGeometry x="12" y="102" width="285" height="25" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

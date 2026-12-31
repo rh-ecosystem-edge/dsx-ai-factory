@@ -25,6 +25,13 @@ marked `EDIT` for your site — domain, the `admin` network (required even as
 a dummy prefix if you have no real admin network), optional `bmc`/`inband`
 networks, the resource pools, and the MetalLB VIP pool.
 
+The optional `bmc` example uses `allocationStrategy: reserved` so only
+interfaces with fixed reservations receive DHCP leases. Omitting the setting
+allows dynamic allocation. Configure DHCP relay on the BMC/OOB VLAN to
+forward requests to the `nico-dhcp` VIP. After deploying NICo Core,
+[register the management interfaces](../../red-hat-lab-reference/expected-machine/) before
+they request their first leases.
+
 If `dpuPolicy` is `manage` and a host boots through its DPU, enable the FNN
 Admin VPC. The fabric must also accept the DPU's `p0` BGP/EVPN session and
 provide a routed path between the Admin overlay and the NICo service VIP
@@ -58,6 +65,7 @@ networks:
   #   prefix: 10.0.0.0/24
   #   gateway: 10.0.0.254
   #   reserveFirst: 5
+  #   allocationStrategy: reserved
   # - name: inband                 # EDIT: uncomment for zero-DPU host in-band networking
   #   type: hostinband
   #   prefix: 10.0.1.0/24
@@ -69,7 +77,6 @@ networks:
 pools:
   loIP: {start: 192.168.200.100, end: 192.168.200.150}        # EDIT: loopback IP pool
   vpcDpuLo: {start: 10.101.0.1, end: 10.101.0.254}            # EDIT: DPU loopback pool
-  secondaryVtepIp: {start: 10.102.0.1, end: 10.102.0.254}     # EDIT: secondary VTEP pool
   vni: {start: 100000, end: 199999}                           # EDIT: VNI range
   vpcVni: {start: 0, end: 100}                                # EDIT: VPC VNI range
   externalVpcVni: {start: 300000, end: 399999}                # EDIT: external VPC VNI range
@@ -113,7 +120,7 @@ metallb:
     pxe: 192.168.100.6             # EDIT: used as nico-dhcp's provisioningServer
     dns: 192.168.100.7             # EDIT: used as nico-dhcp's nameservers
     dhcp: 192.168.100.8            # EDIT
-    ntp: [192.168.100.9, 192.168.100.10, 192.168.100.11]  # EDIT: one per nico-ntp pod (3 by default)
+    ntp: [192.168.100.9]           # EDIT: one VIP per nico-ntp replica (1 in Dev Preview)
 ```
 
 Render that file into the per-site Helm values the rest of this page

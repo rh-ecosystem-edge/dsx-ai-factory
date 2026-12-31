@@ -111,15 +111,21 @@ oc run -it --rm --image=registry.access.redhat.com/ubi10/ubi-minimal test \
 
 ### Node does not get a DHCP address
 
+For boot through a managed DPU's host-facing PF, check the DPU's local
+DHCP service and Admin network configuration. The central DHCP server
+does not receive that request.
+
+For BMC, DPU OOB and HostInband clients, verify that the relay forwards
+requests to the DHCP VIP even on a shared subnet. Check that `giaddr`
+falls within the intended segment and that a fixed reservation exists
+if the segment uses reserved allocation.
+
 ```bash
 # Confirm the nico-dhcp LoadBalancer VIP is assigned
-oc get svc -n nico-system nico-dhcp
+oc get svc -n nico-system nico-dhcp-external
 
 # Check for incoming DHCP traffic
-oc logs -n nico-system -l app=nico-dhcp --tail=100
-
-# If the provisioning network is routed (not flat L2), verify a DHCP relay
-# is forwarding broadcasts from the node's VLAN to the nico-dhcp VIP
+oc logs -n nico-system deployment/nico-dhcp --tail=100
 ```
 
 ### Node cannot reach `nico-pxe` after getting an IP
@@ -136,18 +142,14 @@ oc run -it --rm --image=registry.access.redhat.com/ubi10/ubi-minimal dns-test \
 oc logs -n nico-system -l app=nico-pxe --tail=50
 ```
 
-### OVN blocking DHCP UDP traffic
+### DHCP relay traffic does not reach the VIP
 
-If the provisioning NIC is behind an OVN network, DHCP relay traffic (UDP
-port 67) may be blocked by the default OVN allow-from-router policy.
+If the relay forwards requests but the DHCP logs show no traffic, check
+the route to the VIP, the MetalLB advertisement and any OVN or firewall
+rules on the path. Verify that UDP 67 is permitted between the relay and
+the DHCP service in both directions. See the
+[service connectivity requirements](../deployment/01-network-prerequisites/#service-connectivity-and-firewall-requirements).
 
-```bash
-# Check that the OVN local-gateway mode is enabled
-oc get network.operator cluster -o jsonpath='{.spec.defaultNetwork.ovnKubernetesConfig}'
-```
-
-Enable local-gateway mode per the MetalLB VIP configuration in
-[Deploying DSX AI Factory](../../deployment/01-dsx-ai-factory/).
 
 ---
 
