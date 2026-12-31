@@ -319,6 +319,7 @@ nico-ssh-console-rs:
 # /tmp. NET_BIND_SERVICE is required for its privileged UDP port.
 nico-ntp:
   enabled: true
+  replicas: 1  # Dev Preview uses one NTP VIP per replica.
   image:
     repository: ghcr.io/rh-ecosystem-edge/dsx-ai-factory/infra-controller-ntp
     tag: v0.0.1-openshift.2

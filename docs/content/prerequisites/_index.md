@@ -68,9 +68,12 @@ for the validated hardware bill of materials.
 
 | Plane | NICo segment | Requirements |
 |---|---|---|
-| Out-of-band / management | `Underlay` | Reachable from the management cluster; Redfish BMC on AI Factory nodes and switches; `nico-dhcp` serves the BMCs and DPU OOB |
-| Provisioning / host in-band | `HostInband` · `Admin` | Boot segment for the host OS during discovery and OS install. DHCP served by `nico-dhcp` on `HostInband` (zero-DPU), or by the DPU on the `Admin` overlay. A DHCP relay to the `nico-dhcp` VIP is required when the segment is L3-separated from the management cluster |
-| Tenant | `Tenant` | North–south tenant fabric; NICo programs the VPC/VNI automatically after allocation |
+| Out-of-band management | Usually `Underlay` | NICo reaches BMCs over Redfish. Relay DHCP from BMCs and DPU OOB interfaces to the `nico-dhcp` VIP. |
+| Host provisioning | `HostInband` or `Admin` | Plain NICs use a DHCP relay to `nico-dhcp`, even on the VIP subnet. A managed DPU answers its host-facing DHCP requests locally and provides access to services over the Admin overlay. |
+| Tenant | Tenant overlay or `HostInband` | NICo programs managed DPUs for overlay isolation. For Flat VPCs, the network operator enforces isolation. |
+
+See [Network prerequisites](../deployment/01-network-prerequisites/) for
+segment selection, firewall rules and fabric requirements.
 
 > The GPU **compute fabrics** — Ethernet East–West (RoCE), InfiniBand, and
 > NVLink — must be pre-built. NICo isolates them per tenant via HBN, UFM, and

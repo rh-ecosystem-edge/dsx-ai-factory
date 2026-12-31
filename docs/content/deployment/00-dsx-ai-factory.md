@@ -31,8 +31,8 @@ Verify these before starting the first chapter:
 **Management cluster deployment** — run these in order:
 
 1. [Network prerequisites](../01-network-prerequisites/) — prepare the
-   flat management/provisioning network and reserve the DPU/EVPN data-plane
-   resources before installing anything.
+   management and provisioning networks, configure DHCP relay and reserve
+   fabric resources for managed DPUs where applicable.
 2. [Deploying Cluster Controllers](../02-cluster-controllers/) — install the
    platform operators (cert-manager, Crunchy PostgreSQL, RHBK Keycloak,
    External Secrets, MetalLB, NMState) and the shared certificate issuer

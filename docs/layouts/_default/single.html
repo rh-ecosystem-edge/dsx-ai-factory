@@ -9,7 +9,7 @@
     <article>
         <nav class="breadcrumb" aria-label="Breadcrumb">
             <a href="{{ "/" | relURL }}">Home</a>
-            {{ range .Ancestors.Reverse }}
+            {{ range where .Ancestors.Reverse "IsHome" false }}
             <span aria-hidden="true">›</span>
             <a href="{{ .Permalink }}">{{ .Title }}</a>
             {{ end }}

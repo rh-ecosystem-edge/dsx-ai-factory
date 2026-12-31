@@ -25,7 +25,6 @@ SCHEMA = {
     "pools": {
         "loIP": IP_RANGE,
         "vpcDpuLo": IP_RANGE,
-        "secondaryVtepIp": IP_RANGE,
         "vni": INT_RANGE,
         "vpcVni": INT_RANGE,
         "externalVpcVni": INT_RANGE,
@@ -44,7 +43,7 @@ SCHEMA = {
 }
 
 REQUIRED_POOLS = (
-    "loIP", "vpcDpuLo", "secondaryVtepIp",
+    "loIP", "vpcDpuLo",
     "vni", "vpcVni", "externalVpcVni", "vlanId", "fnnAsn",
 )
 
@@ -189,7 +188,7 @@ def render_nico_core(config):
             toml_lines.append(f'allocation_strategy = "{network["allocationStrategy"]}"')
 
     ip_pools = (
-        ("loIP", "lo-ip"), ("vpcDpuLo", "vpc-dpu-lo"), ("secondaryVtepIp", "secondary-vtep-ip"),
+        ("loIP", "lo-ip"), ("vpcDpuLo", "vpc-dpu-lo"),
     )
     for key, name in ip_pools:
         pool = pools[key]

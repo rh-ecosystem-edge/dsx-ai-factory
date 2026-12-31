@@ -21,7 +21,7 @@ the AI Factory infrastructure, and the **AI Factory nodes** that run AI workload
 
 **NVIDIA Infra Controller (NICo)** is an NVIDIA open-source suite of microservices for zero-trust lifecycle management of bare-metal servers. It automates hardware discovery, firmware validation, DPU provisioning, and per-tenant network isolation. It enables cloud providers and infrastructure operators to operate an AI Factory infrastructure.
 
-**NICo** handles everything from the initial Redfish discovery through hardware enumeration and validation (using ephemeral Scout agents), promoting nodes to a ready state, allocating them, and finally pushing the OS via PXE. NICo leverages BlueField DPUs — or even standard zero-DPU hosts — to create an isolation boundary between the infrastructure provider and the tenants that share the infrastructure, which lets us deploy RHEL and bare-metal OpenShift clusters securely and automatically.
+**NICo** handles everything from the initial Redfish discovery through hardware enumeration and validation (using ephemeral Scout agents), promoting nodes to a ready state, allocating them, and finally pushing the OS via PXE. NICo programs managed BlueField DPUs to isolate tenant traffic. On zero-DPU hosts, the network operator enforces isolation through the physical or software-defined fabric.
 
 On the management cluster, **NICo** manages the full lifecycle of bare-metal
 AI Factory nodes:
@@ -86,8 +86,8 @@ the operational planes to NICo's segment names:
 | Plane (operational) | NICo segment(s) | Purpose | On it |
 |---|---|---|---|
 | **Out-of-band / management** | `Underlay` | Redfish to host/DPU BMCs and switch NVUE; DHCP for BMCs and DPU OOB | NICo & RMS ↔ BMCs, switches, DPUs |
-| **Provisioning / host in-band** | `HostInband` (zero-DPU) · `Admin` (DPU overlay) | DHCP + PXE/iPXE boot and the host OS address during discovery and OS install | NICo ↔ AI Factory host OS |
-| **Tenant** | `Tenant` | North–south tenant traffic after allocation; NICo programs the VPC/VNI automatically | AI Factory nodes ↔ tenant network |
+| **Provisioning / host in-band** | `HostInband` (plain NIC) · `Admin` (DPU overlay) | DHCP + PXE/iPXE boot and the host OS address during discovery and OS install | NICo ↔ AI Factory host OS |
+| **Tenant** | Tenant overlay or `HostInband` | North–south tenant traffic after allocation | AI Factory nodes ↔ tenant network |
 
 > The GPU **compute fabrics** — Ethernet East–West (RoCE), InfiniBand, and
 > NVLink — are isolated per tenant by NICo via HBN, UFM, and NMX-C respectively.
@@ -95,7 +95,7 @@ the operational planes to NICo's segment names:
 
 ## Deployment sequence
 
-1. **[Network prerequisites](../deployment/01-network-prerequisites/)** — prepare the flat management/provisioning network and reserve DPU/EVPN resources
+1. **[Network prerequisites](../deployment/01-network-prerequisites/)** — plan management access, DHCP relay, host boot paths and any required DPU/EVPN resources
 2. **[Prerequisites chart](../deployment/01-dsx-ai-factory/)** — install OLM operators (cert-manager, Crunchy PostgreSQL, RHBK, MetalLB, ESO, NMState)
 3. **[Cloud infrastructure](../deployment/02-cloud-infra/)** — deploy Temporal, Keycloak, and Crunchy PG cloud databases (`nico-rest` namespace)
 4. **[Vault and site infrastructure](../deployment/03-vault/)** — deploy Vault HA, NATS, and Crunchy PG site database; initialize Vault PKI and AppRole (`nico-system` namespace)

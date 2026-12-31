@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="912" viewBox="0 0 1560 912" role="img" aria-labelledby="heading description" font-family="Arial, Helvetica, sans-serif">
+  <title id="heading">BlueField-3 managed DPU / EVPN lab</title>
+  <desc id="description">Switch A extends the management VLAN to Switch B. Switch B relays DHCP to NICo and routes Admin traffic to service VIPs. The DPU serves the target host DHCP locally.</desc>
+  <rect width="1560" height="912" fill="#ffffff" />
+  <text id="title" x="40" y="47.9" fill="#142F48" font-size="34" font-weight="bold" text-anchor="start">BlueField-3 managed DPU / EVPN lab</text>
+  <text id="sub" x="40" y="85.15" fill="#486076" font-size="19" font-weight="normal" text-anchor="start">Dev Preview • All addresses are illustrative. The management subnet 10.0.0.0/27 is an example and has not been reserved.</text>
+  <rect id="switchA" x="40" y="120" width="350" height="245" fill="#142F48" stroke="none" stroke-width="2" />
+  <text id="switchATitle" x="60" y="152.7" fill="#FFFFFF" font-size="22" font-weight="bold" text-anchor="start">Switch A / L2 access</text>
+  <rect id="switchB" x="500" y="120" width="1020" height="245" fill="#142F48" stroke="none" stroke-width="2" />
+  <text id="switchBTitle" x="520" y="152.7" fill="#FFFFFF" font-size="22" font-weight="bold" text-anchor="start">Switch B / Management gateway and EVPN termination</text>
+  <rect id="access" x="60" y="170" width="310" height="175" fill="#EFF6FC" stroke="#126092" stroke-width="2" />
+  <text id="accessTitle" x="78" y="204.85" fill="#126092" font-size="21" font-weight="bold" text-anchor="start">Management VLAN</text>
+  <text id="access0" x="78" y="241.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">10.0.0.0/27</text>
+  <text id="access1" x="78" y="267.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Host and BF3 management</text>
+  <text id="access2" x="78" y="293.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">BMC and OOB access ports</text>
+  <text id="access3" x="78" y="319.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Layer 2 forwarding only</text>
+  <rect id="svi" x="520" y="170" width="310" height="175" fill="#EFF6FC" stroke="#126092" stroke-width="2" />
+  <text id="sviTitle" x="538" y="204.85" fill="#126092" font-size="21" font-weight="bold" text-anchor="start">Management SVI</text>
+  <text id="svi0" x="538" y="241.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Gateway 10.0.0.1</text>
+  <text id="svi1" x="538" y="267.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">DHCP relay to 10.0.0.6</text>
+  <text id="svi2" x="538" y="293.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">giaddr 10.0.0.1</text>
+  <text id="svi3" x="538" y="319.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Admin return RT 65000:200000</text>
+  <rect id="swB_admin" x="940" y="170" width="270" height="175" fill="#E8F7F3" stroke="#006B61" stroke-width="2" />
+  <text id="swB_adminTitle" x="958" y="204.85" fill="#006B61" font-size="21" font-weight="bold" text-anchor="start">Admin overlay</text>
+  <text id="swB_admin0" x="958" y="241.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">192.168.255.0/24</text>
+  <text id="swB_admin1" x="958" y="267.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Admin VRF • VNI 200000</text>
+  <text id="swB_admin2" x="958" y="293.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Service RT 65000:50100</text>
+  <text id="swB_admin3" x="958" y="319.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Required VIP traffic only</text>
+  <rect id="swB_tenant" x="1230" y="170" width="270" height="175" fill="#E8F7F3" stroke="#006B61" stroke-width="2" />
+  <text id="swB_tenantTitle" x="1248" y="204.85" fill="#006B61" font-size="21" font-weight="bold" text-anchor="start">Tenant overlay</text>
+  <text id="swB_tenant0" x="1248" y="241.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">192.168.254.0/24</text>
+  <text id="swB_tenant1" x="1248" y="267.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Separate tenant VRF</text>
+  <text id="swB_tenant2" x="1248" y="293.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Assigned on allocation</text>
+  <text id="swB_tenant3" x="1248" y="319.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">No management routes</text>
+  <line id="trunk" stroke="#126092" x1="370" y1="257.5" x2="520" y2="257.5" stroke-width="3" />
+  <line id="routing" stroke="#FFFFFF" x1="830" y1="257.5" x2="940" y2="257.5" stroke-dasharray="9 6" stroke-width="3" />
+  <text id="vlan" x="445" y="238.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="middle">802.1Q</text>
+  <text id="vlan2" x="445" y="282.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="middle">trunk</text>
+  <text id="leak" x="885" y="238.6" fill="#FFFFFF" font-size="16" font-weight="bold" text-anchor="middle">Inter-VRF</text>
+  <text id="leak2" x="885" y="282.6" fill="#FFFFFF" font-size="16" font-weight="bold" text-anchor="middle">routing</text>
+  <rect id="nico" x="375" y="440" width="600" height="145" fill="#EFF6FC" stroke="#126092" stroke-width="2" />
+  <text id="nicoTitle" x="395" y="474.85" fill="#126092" font-size="21" font-weight="bold" text-anchor="start">NICo / OpenShift SNO • 10.0.0.2</text>
+  <text id="vip0_0" x="395" y="508.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="start">API</text>
+  <text id="vip0_1" x="395" y="533.6" fill="#223E53" font-size="16" font-weight="normal" text-anchor="start">10.0.0.3</text>
+  <text id="vip0_2" x="395" y="557.75" fill="#223E53" font-size="15" font-weight="normal" text-anchor="start">gRPC/TLS 443</text>
+  <text id="vip1_0" x="509" y="508.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="start">PXE</text>
+  <text id="vip1_1" x="509" y="533.6" fill="#223E53" font-size="16" font-weight="normal" text-anchor="start">10.0.0.4</text>
+  <text id="vip1_2" x="509" y="557.75" fill="#223E53" font-size="15" font-weight="normal" text-anchor="start">HTTP(S)</text>
+  <text id="vip2_0" x="623" y="508.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="start">DNS</text>
+  <text id="vip2_1" x="623" y="533.6" fill="#223E53" font-size="16" font-weight="normal" text-anchor="start">10.0.0.5</text>
+  <text id="vip2_2" x="623" y="557.75" fill="#223E53" font-size="15" font-weight="normal" text-anchor="start">UDP/TCP 53</text>
+  <text id="vip3_0" x="737" y="508.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="start">DHCP</text>
+  <text id="vip3_1" x="737" y="533.6" fill="#223E53" font-size="16" font-weight="normal" text-anchor="start">10.0.0.6</text>
+  <text id="vip3_2" x="737" y="557.75" fill="#223E53" font-size="15" font-weight="normal" text-anchor="start">UDP 67</text>
+  <text id="vip4_0" x="851" y="508.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="start">NTP</text>
+  <text id="vip4_1" x="851" y="533.6" fill="#223E53" font-size="16" font-weight="normal" text-anchor="start">10.0.0.7</text>
+  <text id="vip4_2" x="851" y="557.75" fill="#223E53" font-size="15" font-weight="normal" text-anchor="start">One replica</text>
+  <line id="service" stroke="#126092" x1="675" y1="345" x2="675" y2="440" stroke-width="3" />
+  <text id="servicePort" x="690" y="404.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="start">Primary NIC • Five MetalLB VIPs</text>
+  <rect id="clients" x="40" y="605" width="350" height="275" fill="#EFF6FC" stroke="#126092" stroke-width="2" />
+  <text id="clientsTitle" x="58" y="639.85" fill="#126092" font-size="21" font-weight="bold" text-anchor="start">Management clients</text>
+  <line id="mgmt" stroke="#126092" x1="215" y1="345" x2="215" y2="605" stroke-width="3" />
+  <text id="managementAccess" x="130.5" y="495.6" fill="#126092" font-size="16" font-weight="bold" text-anchor="middle">Access ports</text>
+  <rect id="dpu" x="1010" y="632" width="420" height="126" fill="#E8F7F3" stroke="#006B61" stroke-width="2" />
+  <text id="dpuTitle" x="1028" y="666.85" fill="#006B61" font-size="21" font-weight="bold" text-anchor="start">BlueField-3 DPU</text>
+  <text id="dpu0" x="1028" y="703.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Routed p0 • EVPN/VXLAN without LACP</text>
+  <text id="dpu1" x="1028" y="732.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">Host-facing PF serves local DHCP</text>
+  <rect id="host" x="1010" y="790" width="420" height="90" fill="#E8F7F3" stroke="#006B61" stroke-width="2" />
+  <text id="hostTitle" x="1028" y="824.85" fill="#006B61" font-size="21" font-weight="bold" text-anchor="start">Target host</text>
+  <text id="host0" x="1028" y="861.45" fill="#223E53" font-size="17" font-weight="normal" text-anchor="start">PXE boot over the Admin overlay</text>
+  <line id="hostPF" stroke="#006B61" x1="1220" y1="758" x2="1220" y2="790" stroke-width="3" />
+  <text id="pf" x="1230" y="778.75" fill="#006B61" font-size="15" font-weight="bold" text-anchor="start">Host-facing PF</text>
+  <line id="uplink" stroke="#006B61" x1="1220" y1="365" x2="1220" y2="632" stroke-width="3" />
+  <text id="p0" x="1234" y="402.45" fill="#006B61" font-size="17" font-weight="bold" text-anchor="start">p0 • eBGP unnumbered</text>
+  <text id="overlays" x="1234" y="430.6" fill="#223E53" font-size="16" font-weight="normal" text-anchor="start">Admin and tenant overlays</text>
+  <rect id="bf3bmc" x="56" y="657" width="318" height="40" fill="#FFFFFF" stroke="none" stroke-width="2" />
+  <text id="bf3bmcName" x="70" y="683.3" fill="#223E53" font-size="18" font-weight="bold" text-anchor="start">BF3 BMC</text>
+  <text id="bf3bmcIP" x="218" y="683.3" fill="#223E53" font-size="18" font-weight="normal" text-anchor="start">10.0.0.12</text>
+  <line id="bf3bmcDevice" stroke="#58748C" x1="374" y1="677" x2="1010" y2="677" stroke-dasharray="9 6" stroke-width="3" />
+  <rect id="bf3oob" x="56" y="713" width="318" height="40" fill="#FFFFFF" stroke="none" stroke-width="2" />
+  <text id="bf3oobName" x="70" y="739.3" fill="#223E53" font-size="18" font-weight="bold" text-anchor="start">BF3 OOB</text>
+  <text id="bf3oobIP" x="218" y="739.3" fill="#223E53" font-size="18" font-weight="normal" text-anchor="start">10.0.0.13</text>
+  <line id="bf3oobDevice" stroke="#58748C" x1="374" y1="733" x2="1010" y2="733" stroke-dasharray="9 6" stroke-width="3" />
+  <rect id="hostbmc" x="56" y="815" width="318" height="40" fill="#FFFFFF" stroke="none" stroke-width="2" />
+  <text id="hostbmcName" x="70" y="841.3" fill="#223E53" font-size="18" font-weight="bold" text-anchor="start">Host BMC</text>
+  <text id="hostbmcIP" x="218" y="841.3" fill="#223E53" font-size="18" font-weight="normal" text-anchor="start">10.0.0.11</text>
+  <line id="hostbmcDevice" stroke="#58748C" x1="374" y1="835" x2="1010" y2="835" stroke-dasharray="9 6" stroke-width="3" />
+  <text id="relation" x="705" y="783.6" fill="#486076" font-size="16" font-weight="normal" text-anchor="middle">Gray dashed lines identify the device for each interface.</text>
+  <rect id="poolBox" x="1234" y="458" width="306" height="146" fill="#E8F7F3" stroke="none" stroke-width="2" />
+  <text id="pools" x="1246" y="483.6" fill="#006B61" font-size="16" font-weight="bold" text-anchor="start">DPU underlay / VTEP address pool</text>
+  <text id="transport" x="1246" y="512.3" fill="#142F48" font-size="18" font-weight="bold" text-anchor="start">192.168.200.0/27</text>
+  <text id="loopback" x="1246" y="546.6" fill="#223E53" font-size="16" font-weight="normal" text-anchor="start">loIP .1–.14 per DPU</text>
+  <text id="vpcLoopback" x="1246" y="577.75" fill="#223E53" font-size="15" font-weight="normal" text-anchor="start">vpcDpuLo .15–.30 per VPC/DPU pair</text>
+</svg>
