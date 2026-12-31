@@ -29,8 +29,10 @@ This sets `cluster_domain` and `self_signed_ingress`.
 cluster_domain=$(oc get ingresses.config.openshift.io cluster \
   -o jsonpath='{.spec.domain}')
 
-if [ -z "$(oc get ingresscontroller default -n openshift-ingress-operator \
-  -o jsonpath='{.spec.defaultCertificate.name}' 2>/dev/null)" ]; then
+default_cert_name=$(oc get ingresscontroller default -n openshift-ingress-operator \
+  -o jsonpath='{.spec.defaultCertificate.name}' 2>/dev/null)
+
+if [ -z "$default_cert_name" ]; then
   self_signed_ingress=true
 else
   self_signed_ingress=false
@@ -39,19 +41,28 @@ fi
 
 ## Step 2 — Provision cloud dependencies
 
-This installs the PostgreSQL cluster, the Keycloak instance and realm,
-Temporal, the cloud Routes, and the (suspended) cloud bootstrap Job.
+This step installs the cloud tier's backing services:
 
-The commands below first generate a Keycloak client secret, held in a
-temporary file so it never touches disk persistently, and pass it to Helm
-with `--set-file` rather than `--set` so it never lands in shell history or
-the Helm release's plain values. The same file is reused in Step 3, since
-both releases must agree on the same client secret. If needed, the extra
-flags issue trusted Route certificates and configure bootstrap CA trust.
-Installing the chart then waits for the Helm release itself to roll out;
-the final `oc wait` goes a step further and blocks until Keycloak has
-actually finished importing the `nico` realm — without it, the next step
-could start talking to Keycloak before the realm it depends on exists.
+- a PostgreSQL cluster
+- a Keycloak instance with the `nico` realm
+- Temporal
+- the cloud Routes
+- the cloud bootstrap Job, created suspended (Step 4 unsuspends it)
+
+Details about the commands below:
+
+- **Keycloak client secret** — generated into a temporary file (`mktemp`,
+  protected by `umask 077`) and passed to Helm with `--set-file` instead of
+  `--set`, so it never lands in shell history or in the release's plain
+  values. Step 3 reuses the same file: both releases must authenticate as
+  the same Keycloak client.
+- **Self-signed ingress flags** — added only when Step 1 set
+  `self_signed_ingress=true`. They make the chart issue trusted Route
+  certificates and configure the bootstrap Job's CA trust.
+- **Waits** — `--wait` only blocks until the Helm release itself rolls out.
+  The final `oc wait` goes a step further and blocks until Keycloak has
+  finished importing the `nico` realm. Without it, Step 3 could start
+  talking to Keycloak before the realm it depends on exists.
 
 ```bash
 # Generate the shared Keycloak client credential for both cloud releases.
@@ -83,17 +94,27 @@ oc -n rhbk-operator wait --for=condition=Done \
 
 ## Step 3 — Deploy NICo REST
 
-This installs the REST API, workflow workers, site manager, certificate
-manager, and the database migration Job.
+This step installs:
 
-The REST API is told Keycloak's externally-reachable URL
-(`keycloak-rhbk-operator.<cluster_domain>`, using `$cluster_domain` from
-Step 1) rather than an in-cluster service address — the REST API talks to
-Keycloak over that external route, not a Service DNS name. `--set-file
-nico-rest-api.caBundle` feeds in the cluster's own root CA (read directly
-from the `cert-manager` namespace) so the REST API trusts that route's
-certificate. The Keycloak client secret file from Step 2 is passed again,
-so this release authenticates as the same client Step 2 provisioned.
+- the REST API
+- the workflow workers
+- the site manager
+- the certificate manager
+- the database migration Job
+
+Details about the commands below:
+
+- **Keycloak URL** — `externalBaseURL` points the REST API at Keycloak's
+  external route (`keycloak-rhbk-operator.<cluster_domain>`, from Step 1's
+  `$cluster_domain`) instead of an in-cluster Service DNS name — the REST
+  API talks to Keycloak over that route.
+- **CA bundle** — `--set-file nico-rest-api.caBundle` reads the cluster's
+  own root CA from the `cert-manager` namespace so the REST API trusts
+  the route's certificate.
+- **Client secret** — Step 2's secret file is passed again, so this
+  release authenticates as the same Keycloak client.
+- **Values file** — `charts/values/nico-rest.yaml` already pins a
+  compatible image tag, so don't override it with `latest`.
 
 ```bash
 HELM_NO_PLUGINS=1 helm upgrade --install nico-rest \
