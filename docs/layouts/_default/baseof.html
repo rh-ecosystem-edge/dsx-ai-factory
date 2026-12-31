@@ -115,6 +115,30 @@
             font-size: 0.85em;
             border-bottom: 1px solid #3b3a32;
         }
+        .copy-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 4px 10px;
+            font-size: 0.75em;
+            font-family: inherit;
+            background: rgba(255,255,255,0.12);
+            color: #f8f8f2;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 4px;
+            cursor: pointer;
+            user-select: none;
+            opacity: 0;
+            transition: opacity 0.15s, background 0.15s, border-color 0.15s;
+        }
+        .highlight:hover .copy-btn,
+        .copy-btn:focus-visible,
+        .copy-btn.copied { opacity: 1; }
+        .copy-btn:hover,
+        .copy-btn.copied {
+            background: #ee0000;
+            border-color: #ee0000;
+        }
         pre {
             background: #282828;
             color: #f8f8f2;
@@ -344,6 +368,58 @@
             }, { rootMargin: '0px 0px -75% 0px', threshold: 0 });
 
             targets.forEach(function (t) { observer.observe(t); });
+        })();
+
+        // Copy button for code blocks. The Chroma line-number gutter also
+        // renders <pre><code>, so the code cell is always the LAST one.
+        (function () {
+            var blocks = document.querySelectorAll('.highlight');
+            if (!blocks.length) return;
+
+            function fallbackCopy(text) {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                var ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(ta);
+                return ok;
+            }
+
+            Array.prototype.forEach.call(blocks, function (block) {
+                var codes = block.querySelectorAll('pre code');
+                if (!codes.length) return;
+                var code = codes[codes.length - 1];
+
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'copy-btn';
+                btn.textContent = 'Copy';
+                btn.setAttribute('aria-label', 'Copy code to clipboard');
+                btn.addEventListener('click', function () {
+                    var text = code.textContent;
+                    function done(ok) {
+                        btn.textContent = ok ? 'Copied!' : 'Copy failed';
+                        btn.classList.toggle('copied', ok);
+                        setTimeout(function () {
+                            btn.textContent = 'Copy';
+                            btn.classList.remove('copied');
+                        }, 1500);
+                    }
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(
+                            function () { done(true); },
+                            function () { done(fallbackCopy(text)); }
+                        );
+                    } else {
+                        done(fallbackCopy(text));
+                    }
+                });
+                block.appendChild(btn);
+            });
         })();
     </script>
 </body>
