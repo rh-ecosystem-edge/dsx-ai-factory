@@ -29,8 +29,10 @@ This sets `cluster_domain` and `self_signed_ingress`.
 cluster_domain=$(oc get ingresses.config.openshift.io cluster \
   -o jsonpath='{.spec.domain}')
 
-if [ -z "$(oc get ingresscontroller default -n openshift-ingress-operator \
-  -o jsonpath='{.spec.defaultCertificate.name}' 2>/dev/null)" ]; then
+default_cert_name=$(oc get ingresscontroller default -n openshift-ingress-operator \
+  -o jsonpath='{.spec.defaultCertificate.name}' 2>/dev/null)
+
+if [ -z "$default_cert_name" ]; then
   self_signed_ingress=true
 else
   self_signed_ingress=false
